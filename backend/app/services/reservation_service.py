@@ -1,6 +1,7 @@
 from datetime import datetime, timezone, timedelta
 
-from fastapi import HTTPException, status, BackgroundTasks
+from app.services.image_service import salvar_imagem
+from fastapi import HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 
 from app.models import Reservation, User, ReservationStatus
@@ -69,6 +70,24 @@ def get_reservations(
 
     return reservations
 
+def get_reservations_control(
+    db: Session
+):
+    reservations = reservation_repository.get_all(db)
+
+    if reservations is None:
+        raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reservas não encontrados"
+        )
+    reservations_control = []
+
+    for reservation in reservations:
+        if reservation.status != ReservationStatus.REFUSED.value or reservation.status != ReservationStatus.RETURNED.value or reservation.status != ReservationStatus.RESERVED.value:
+            reservations_control.append(reservation)
+
+    return reservations_control
+
 def get_reservations_user(
     user_id: int,
     db: Session     
@@ -118,7 +137,7 @@ def devolution(
 def status(
     db: Session,
     reservation_id: int,
-    novo_status: str,   
+    novo_status: str   
 ):
     reservation = reservation_repository.get_by_id(db, reservation_id)
 
@@ -138,12 +157,6 @@ def status(
     if novo_status =="Bloquear":
             reservation.status = ReservationStatus.BLOCKED.value
 
-    if novo_status =="Emprestar":
-                reservation.status = ReservationStatus.BORROWED.value
-
-    if novo_status =="Devolver":
-                    reservation.status = ReservationStatus.RETURNED.value
-
     reservation_updated = reservation_repository.update(db, reservation)
 
     if novo_status in ["Aprovar", "Recusar"]:
@@ -153,4 +166,38 @@ def status(
         )
 
     return reservation_updated
+
+
+async def devolver_emprestar(
+    db: Session,
+    reservation_id: int,
+    novo_status: str,
+    obs: str,
+    file: UploadFile = File(...)      
+):
+
+    reservation = reservation_repository.get_by_id(db, reservation_id)
+
+    if reservation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reserva não encontrada"
+        )
+
+    image_url = await salvar_imagem(file)
+
+    if novo_status =="Emprestar":
+        reservation.status = ReservationStatus.BORROWED.value
+        reservation.obs_retirada = obs
+        reservation.image_retirada = image_url
+        reservation.retirada_date = datetime.now(timezone.utc)
+        
+
+    if novo_status =="Devolver":
+        reservation.status = ReservationStatus.RETURNED.value
+        reservation.obs_return = obs
+        reservation.image_return = image_url
+        reservation.return_date = datetime.now(timezone.utc)
+
+    return reservation_repository.update(db, reservation)
 
