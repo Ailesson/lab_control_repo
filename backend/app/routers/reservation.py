@@ -1,9 +1,9 @@
 from typing import List
 
-from fastapi import APIRouter,  Depends, status
+from fastapi import APIRouter,  Depends, status, UploadFile, File
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.dependencies.auth import get_current_user, require_admin
+from app.dependencies.auth import get_current_user, require_admin, require_control
 
 from app.schemas import ReservationCreate, ReservationResponse
 from app.models import User
@@ -35,6 +35,13 @@ def get_reservetions(
 ):
     return reservation_service.get_reservations(db)
 
+@router.get("/control", response_model=List[ReservationResponse], status_code=status.HTTP_200_OK)
+def get_reservetions(
+    db: Session = Depends(get_db),
+    control: User = Depends(require_control)
+):
+    return reservation_service.get_reservations_control(db)
+
 @router.get("/admin/user/{id}", response_model=List[ReservationResponse], status_code=status.HTTP_200_OK)
 def get_reservetions_user(
     user_id: int,
@@ -51,19 +58,24 @@ def get_reservetions_solicitacao(
 ):
     return reservation_service.get_reservations_solicitacao(db)
 
-@router.patch("/devolution", response_model=ReservationResponse, status_code= status.HTTP_200_OK)
-def devolution(
+@router.patch("/devolver_emprestar", response_model=ReservationResponse, status_code= status.HTTP_200_OK)
+async def devolucao_retirada(
     reservation_id: int,
+    novo_status: str,
+    obs: str, 
+    file: UploadFile,    
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
-   return reservation_service.devolution(db, reservation_id)
+   return await reservation_service.devolver_emprestar(db, reservation_id, novo_status, obs, file)
 
 @router.patch("/status", response_model=ReservationResponse, status_code= status.HTTP_200_OK)
 def status(
     reservation_id: int,
     status: str,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
     return reservation_service.status(db, reservation_id, status)
+
+
