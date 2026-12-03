@@ -15,7 +15,8 @@ services:
 
     environment:
       DATABASE_URL: sqlite:////app/data/almoxarifado.db
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8081}
+      TZ: America/Manaus
 
     ports:
       - "127.0.0.1:8000:8000"
@@ -48,8 +49,11 @@ services:
 
     restart: unless-stopped
 
+    environment:
+      TZ: America/Manaus
+
     ports:
-      - "8080:80"
+      - "8081:80"
 
     depends_on:
       backend:
