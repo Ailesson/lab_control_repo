@@ -1,15 +1,135 @@
-# Ambientes virtuais
+# ==========================================
+# AMBIENTES VIRTUAIS PYTHON
+# ==========================================
+
 .venv/
 venv/
-**/.venv/
-**/venv/
-backend/.venv/
+env/
+ENV/
+virtualenv/
 
+# ==========================================
+# CACHE E ARQUIVOS COMPILADOS DO PYTHON
+# ==========================================
 
-# Cache do Python
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+*$py.class
 
-# Imagens enviadas pelos usuários
-media/
+# ==========================================
+# VARIÁVEIS DE AMBIENTE E CREDENCIAIS
+# ==========================================
+
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+
+# ==========================================
+# BANCO DE DADOS SQLITE
+# ==========================================
+
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Diretórios persistentes do banco de dados
+/backend/data/
+/backend/backups/
+
+# ==========================================
+# IMAGENS ENVIADAS PELOS USUÁRIOS
+# ==========================================
+
+/backend/media/
+/backend/uploads/
+
+# ==========================================
+# DOCKER
+# ==========================================
+
+docker-compose.override.yml
+compose.override.yaml
+docker-data/
+
+# ==========================================
+# TESTES E COBERTURA
+# ==========================================
+
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+
+# ==========================================
+# FERRAMENTAS DE ANÁLISE DE CÓDIGO
+# ==========================================
+
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# ==========================================
+# DISTRIBUIÇÃO E BUILD DO PYTHON
+# ==========================================
+
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+
+# ==========================================
+# LOGS E ARQUIVOS TEMPORÁRIOS
+# ==========================================
+
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+
+# ==========================================
+# FRONTEND
+# ==========================================
+
+node_modules/
+.npm/
+.cache/
+
+# ==========================================
+# EDITORES E IDEs
+# ==========================================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# ==========================================
+# SISTEMAS OPERACIONAIS
+# ==========================================
+
+.DS_Store
+Thumbs.db
+Desktop.ini
