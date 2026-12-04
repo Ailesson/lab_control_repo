@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from enum import Enum
 
 from sqlalchemy import Integer, DateTime, ForeignKey, String
@@ -42,7 +43,7 @@ class Reservation(Base):
 
     loan_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")),
         nullable=False
     )
 

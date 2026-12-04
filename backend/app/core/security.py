@@ -1,5 +1,6 @@
 from pwdlib import PasswordHash
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from fastapi.security import OAuth2PasswordBearer
 
 from app.core.config import settings
@@ -43,9 +44,9 @@ def create_access_token(
 
     if expires_delta is not None:
 
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = datetime.now(ZoneInfo("America/Manaus")) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(
+        expire = datetime.now(ZoneInfo("America/Manaus")) + timedelta(
             minutes=ACCESS_TOKEN_EXPIRE_MINUTES
         )
 

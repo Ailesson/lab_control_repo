@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -178,8 +179,7 @@ def cpfSenha(
 
     token_hash = gerar_hash_token(token)
 
-    agora = datetime.now(timezone.utc).replace(
-        tzinfo=None
+    agora = datetime.now(ZoneInfo("America/Manaus")
     )
 
     expires_at = agora + timedelta(
@@ -240,8 +240,8 @@ def redefinir_senha(
         dados.token
     )
 
-    agora = datetime.now(timezone.utc).replace(
-        tzinfo=None
+    agora = datetime.now(
+        ZoneInfo("America/Manaus")
     )
 
     password_reset = (
@@ -276,8 +276,8 @@ def redefinir_senha(
 
     try:
 
-        agora = datetime.now(timezone.utc).replace(
-            tzinfo=None
+        agora = datetime.now(
+            ZoneInfo("America/Manaus")
         )
 
         quantidade_atualizada = (

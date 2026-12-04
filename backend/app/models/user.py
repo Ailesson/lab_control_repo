@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from enum import Enum
 
 from sqlalchemy import String, Boolean, DateTime
@@ -58,14 +59,14 @@ class User(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")),
         nullable=False
     )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")),
+        onupdate=lambda: datetime.now(ZoneInfo("America/Manaus")),
         nullable=False
     )
 

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 
 from app.services.image_service import salvar_imagem
 from fastapi import HTTPException, status, UploadFile, File
@@ -26,7 +27,7 @@ def create_reservation(
 
     component = component_repository.get_by_id(db, reservation_data.component_id)
 
-    loan_date = datetime.now(timezone.utc)
+    loan_date = datetime.now(ZoneInfo("Amerina/Manaus"))
 
     reservation = Reservation(
         user_id = current_user.id,
@@ -190,14 +191,14 @@ async def devolver_emprestar(
         reservation.status = ReservationStatus.BORROWED.value
         reservation.obs_retirada = obs
         reservation.image_retirada = image_url
-        reservation.retirada_date = datetime.now(timezone.utc)
+        reservation.retirada_date = datetime.now(ZoneInfo("America/Manaus"))
         
 
     if novo_status =="Devolver":
         reservation.status = ReservationStatus.RETURNED.value
         reservation.obs_return = obs
         reservation.image_return = image_url
-        reservation.return_date = datetime.now(timezone.utc)
+        reservation.return_date = datetime.now(ZoneInfo("America/Manaus"))
 
     return reservation_repository.update(db, reservation)
 
