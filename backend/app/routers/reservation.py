@@ -70,12 +70,12 @@ async def devolucao_retirada(
    return await reservation_service.devolver_emprestar(db, reservation_id, novo_status, obs, file)
 
 @router.patch("/status", response_model=ReservationResponse, status_code= status.HTTP_200_OK)
-def status(
+def updade_status(
     reservation_id: int,
     status: str,
     db: Session = Depends(get_db),
     control: User = Depends(require_control)
 ):
-    return reservation_service.status(db, reservation_id, status)
+    return reservation_service.update_status(db, reservation_id, status)
 
 

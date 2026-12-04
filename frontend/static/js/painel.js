@@ -1496,7 +1496,7 @@ elementos.formReserva.addEventListener(
             "dataDevolucao"
         ).value;
 
-        const dataPrevista = new Date(valorData);
+        const dataPrevista = new Date(`${valorData}-04:00`);
 
         if (
 
@@ -1599,7 +1599,7 @@ elementos.formReserva.addEventListener(
             quantity: quantidade,
 
             expected_return_date:
-                dataPrevista.toISOString(),
+                `${valorData}-04:00`,
 
             justificativa: justificativa,
 

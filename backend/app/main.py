@@ -2,6 +2,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+import asyncio
+
+from contextlib import asynccontextmanager
+
+from app.tasks import monitorar_atrasos
+
 from pathlib import Path
 
 from app.core.config import settings
@@ -24,9 +30,22 @@ EQUIPAMENTOS_DIR.mkdir(
     exist_ok=True
 )
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    parar = asyncio.Event()
+    tarefa = asyncio.create_task(
+        monitorar_atrasos(parar)
+    )
+    try:
+        yield
+    finally:
+        parar.set()
+        await tarefa
+
 app = FastAPI(
     title="ALMOXARIFADO LABORATÓRIO DE ENERGIA E CONTROLE",
-    version="0.0.1"
+    version="0.0.1",
+    lifespan=lifespan
 )
 
 # ==========================================

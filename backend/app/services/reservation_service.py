@@ -5,10 +5,35 @@ from app.services.image_service import salvar_imagem
 from fastapi import HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 
-from app.models import Reservation, User, ReservationStatus
+from app.models import Reservation, User, ReservationStatus, Status
 from app.schemas import ReservationCreate, ReservationResponse
 from app.repositories import reservation_repository, component_repository, user_repository
 from app.services import component_service, email_service
+
+
+def autorizar(
+    db: Session,
+    user: User
+):
+    autorizado = True
+
+    if user.status == Status.BLOCKED.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você não pode fazer reservas pois seu usuário está Bloqueado!"
+        ) 
+
+    atrasados = reservation_repository.get_atrasados(db, user.id)
+
+    if len(atrasados) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você não pode fazer reservas pois possui empréstimos atrasados!"
+        )
+
+
+    return autorizado
+
 
 
 def create_reservation(
@@ -16,6 +41,7 @@ def create_reservation(
     reservation_data: ReservationCreate,
     current_user: User
 ):
+    autorizado = autorizar(db, current_user)
     
     quantity = component_service.quantity_component_available(db, reservation_data.component_id)
 
@@ -27,14 +53,14 @@ def create_reservation(
 
     component = component_repository.get_by_id(db, reservation_data.component_id)
 
-    loan_date = datetime.now(ZoneInfo("Amerina/Manaus"))
+    loan_date = datetime.now(ZoneInfo("America/Manaus"))
 
     reservation = Reservation(
         user_id = current_user.id,
         component_id = component.id,
         quantity= reservation_data.quantity,
         loan_date = loan_date,
-        expected_return_date = reservation_data.expected_return_date,
+        expected_return_date = reservation_data.expected_return_date.astimezone(ZoneInfo("America/Manaus")),
         justificativa = reservation_data.justificativa,
         Obs = reservation_data.Obs
     )
@@ -135,7 +161,7 @@ def devolution(
 
     return reservation_repository.update(db, reservation)
 
-def status(
+def update_status(
     db: Session,
     reservation_id: int,
     novo_status: str   
@@ -201,4 +227,10 @@ async def devolver_emprestar(
         reservation.return_date = datetime.now(ZoneInfo("America/Manaus"))
 
     return reservation_repository.update(db, reservation)
+
+
+def verificar_atrasos(db: Session):
+    agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
+
+    return reservation_repository.atualizar_reservas_atrasadas(db,agora)
 

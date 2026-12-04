@@ -5,7 +5,7 @@ import { apiRequest } from "./api.js";
 // Precisam existir no backend para a integração funcionar.
 const ROTA_PENDENTES = "/reservation/solicitacao";
 const ROTA_DECISAO = (id, acao) =>
-    `/reservation/status?reservation_id=${encodeURIComponent(id)}&status=${encodeURIComponent(acao)}`;
+    `/reservation/update_status?reservation_id=${encodeURIComponent(id)}&status=${encodeURIComponent(acao)}`;
 
 const corpo = document.getElementById("corpoReservas");
 const contador = document.getElementById("contadorReservas");
