@@ -1,18 +1,23 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Gestão de Estagiários - Admin FEEC</title>
 
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="../static/logo-ufam.png">
 
-    <!-- Bootstrap Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
 
     <style>
+
         body {
             background-color: #f4f6f9;
         }
@@ -25,14 +30,16 @@
             border: 0;
             border-radius: 0.75rem;
         }
+
     </style>
+
 </head>
 
 <body>
 
-    <!-- ============================================================
+    <!-- ==========================================
          NAVBAR ADMINISTRATIVA
-         ============================================================ -->
+         ========================================== -->
 
     <nav class="navbar navbar-dark navbar-admin shadow-sm mb-4">
 
@@ -79,40 +86,49 @@
 
     </nav>
 
-    <!-- ============================================================
+    <!-- ==========================================
          CONTEÚDO PRINCIPAL
-         ============================================================ -->
+         ========================================== -->
 
     <div class="container pb-5">
 
-        <!-- Cabeçalho e ação de novo cadastro -->
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
             <div>
 
                 <h3 class="fw-bold text-dark mb-1">
+
                     Qualificação e Rotatividade de Estagiários
+
                 </h3>
 
                 <p class="text-muted mb-0">
-                    Eleve usuários ao papel de estagiário, desqualifique ao encerrar o ciclo e adicione novos responsáveis.
+
+                    Eleve usuários ao papel de estagiário,
+                    desqualifique ao encerrar o ciclo e
+                    adicione novos responsáveis.
+
                 </p>
 
             </div>
 
             <button type="button"
+                    id="btnAbrirCadastro"
                     class="btn btn-info text-dark fw-bold shadow-sm"
                     data-bs-toggle="modal"
-                    data-bs-target="#modalNovoUsuario">
+                    data-bs-target="#modalNovoUsuario"
+                    disabled>
 
                 <i class="bi bi-person-plus-fill me-1"></i>
+
                 Cadastrar Novo Usuário
 
             </button>
 
         </div>
 
-        <!-- Feedback global de sucesso / erro -->
+        <!-- ALERTAS GLOBAIS -->
+
         <div id="alertaGlobal"
              class="alert d-none alert-dismissible fade show shadow-sm"
              role="alert"
@@ -128,8 +144,13 @@
 
         </div>
 
-        <!-- Indicadores de status -->
+        <!-- ======================================
+             INDICADORES
+             ====================================== -->
+
         <div class="row g-3 mb-4">
+
+            <!-- ESTAGIÁRIOS ATIVOS -->
 
             <div class="col-md-4">
 
@@ -140,13 +161,15 @@
                         <div>
 
                             <div class="text-muted small fw-semibold text-uppercase">
+
                                 Estagiários Ativos
+
                             </div>
 
                             <h3 class="fw-bold text-info mb-0 mt-1"
                                 id="totalEstagiariosAtivos">
 
-                                0
+                                —
 
                             </h3>
 
@@ -160,6 +183,8 @@
 
             </div>
 
+            <!-- USUÁRIOS ELEGÍVEIS -->
+
             <div class="col-md-4">
 
                 <div class="card card-section shadow-sm h-100">
@@ -169,13 +194,15 @@
                         <div>
 
                             <div class="text-muted small fw-semibold text-uppercase">
+
                                 Usuários Elegíveis
+
                             </div>
 
                             <h3 class="fw-bold text-dark mb-0 mt-1"
                                 id="totalUsuariosElegiveis">
 
-                                0
+                                —
 
                             </h3>
 
@@ -189,6 +216,8 @@
 
             </div>
 
+            <!-- ESTAGIÁRIOS INATIVOS -->
+
             <div class="col-md-4">
 
                 <div class="card card-section shadow-sm h-100">
@@ -198,13 +227,15 @@
                         <div>
 
                             <div class="text-muted small fw-semibold text-uppercase">
-                                Desqualificados / Inativos
+
+                                Estagiários Inativos
+
                             </div>
 
                             <h3 class="fw-bold text-secondary mb-0 mt-1"
                                 id="totalDesqualificados">
 
-                                0
+                                —
 
                             </h3>
 
@@ -220,9 +251,9 @@
 
         </div>
 
-        <!-- ============================================================
-             BLOCO 1: ELEVAR USUÁRIO EXISTENTE A ESTAGIÁRIO
-             ============================================================ -->
+        <!-- ======================================
+             QUALIFICAR USUÁRIO EXISTENTE
+             ====================================== -->
 
         <div class="card card-section shadow-sm mb-4"
              style="border-left: 4px solid #0dcaf0 !important;">
@@ -230,17 +261,25 @@
             <div class="card-body p-4">
 
                 <h5 class="fw-bold text-dark mb-1">
+
                     <i class="bi bi-arrow-up-circle-fill text-info me-2"></i>
+
                     Qualificar Usuário Existente como Estagiário
+
                 </h5>
 
                 <p class="text-muted small mb-3">
-                    Selecione um usuário cadastrado para elevar seu status e habilitar o acesso como estagiário.
+
+                    Selecione um usuário cadastrado para habilitar
+                    o acesso ao painel do estagiário.
+
                 </p>
 
-                <form id="formPromoverEstagiario" class="row g-3 align-items-end">
+                <form id="formPromoverEstagiario"
+                      class="row g-3 align-items-end"
+                      method="POST">
 
-                    <div class="col-md-6">
+                    <div class="col-md-9">
 
                         <label for="selectUsuarioQualificar"
                                class="form-label fw-semibold small text-secondary">
@@ -252,30 +291,16 @@
                         <select id="selectUsuarioQualificar"
                                 name="usuario_id"
                                 class="form-select"
-                                required>
+                                required
+                                disabled>
 
                             <option value="" selected disabled>
+
                                 Carregando usuários...
+
                             </option>
 
                         </select>
-
-                    </div>
-
-                    <div class="col-md-3">
-
-                        <label for="observacaoEstagio"
-                               class="form-label fw-semibold small text-secondary">
-
-                            Turno / Observação (opcional)
-
-                        </label>
-
-                        <input type="text"
-                               id="observacaoEstagio"
-                               name="observacao"
-                               class="form-control"
-                               placeholder="Ex: Manhã - Lab. Energia">
 
                     </div>
 
@@ -283,9 +308,11 @@
 
                         <button type="submit"
                                 id="btnPromoverEstagiario"
-                                class="btn btn-info text-dark fw-bold">
+                                class="btn btn-info text-dark fw-bold"
+                                disabled>
 
                             <i class="bi bi-check2-circle me-1"></i>
+
                             Elevar a Estagiário
 
                         </button>
@@ -298,9 +325,9 @@
 
         </div>
 
-        <!-- ============================================================
-             BLOCO 2: LISTA DE ESTAGIÁRIOS E USUÁRIOS
-             ============================================================ -->
+        <!-- ======================================
+             QUADRO DE USUÁRIOS E ESTAGIÁRIOS
+             ====================================== -->
 
         <div class="card card-section shadow-sm">
 
@@ -311,11 +338,16 @@
                     <div>
 
                         <h5 class="fw-bold text-dark mb-1">
+
                             Quadro de Usuários e Estagiários
+
                         </h5>
 
                         <p class="text-muted small mb-0">
-                            Desqualifique estagiários que encerraram o ciclo para retornar ao status de usuário comum ou substituir por outro.
+
+                            Desqualifique estagiários que encerraram
+                            o ciclo para retornar ao perfil de usuário comum.
+
                         </p>
 
                     </div>
@@ -327,9 +359,23 @@
                                 style="width: auto;"
                                 aria-label="Filtrar por perfil">
 
-                            <option value="todos">Todos os perfis</option>
-                            <option value="estagiario">Apenas estagiários</option>
-                            <option value="usuario">Apenas usuários comuns</option>
+                            <option value="todos">
+
+                                Todos os perfis
+
+                            </option>
+
+                            <option value="estagiario">
+
+                                Apenas estagiários
+
+                            </option>
+
+                            <option value="usuario">
+
+                                Apenas usuários comuns
+
+                            </option>
 
                         </select>
 
@@ -352,8 +398,11 @@
                             <tr>
 
                                 <th>Nome</th>
+
                                 <th>Matrícula / E-mail</th>
+
                                 <th>Status Atual</th>
+
                                 <th class="text-end">Ações</th>
 
                             </tr>
@@ -381,13 +430,24 @@
 
             </div>
 
+            <div class="card-footer bg-white border-0 text-center p-3">
+
+                <small class="text-muted"
+                       id="totalRegistros">
+
+                    Carregando usuários...
+
+                </small>
+
+            </div>
+
         </div>
 
     </div>
 
-    <!-- ============================================================
-         MODAL: CADASTRAR NOVO USUÁRIO (COM OPÇÃO DE ESTAGIÁRIO)
-         ============================================================ -->
+    <!-- ==========================================
+         MODAL CADASTRAR NOVO USUÁRIO
+         ========================================== -->
 
     <div class="modal fade"
          id="modalNovoUsuario"
@@ -395,7 +455,7 @@
          aria-labelledby="modalNovoUsuarioLabel"
          aria-hidden="true">
 
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
 
             <div class="modal-content border-0 shadow">
 
@@ -416,9 +476,12 @@
 
                 </div>
 
-                <form id="formNovoUsuario">
+                <form id="formNovoUsuario"
+                      method="POST">
 
                     <div class="modal-body">
+
+                        <!-- NOME -->
 
                         <div class="mb-3">
 
@@ -431,12 +494,37 @@
 
                             <input type="text"
                                    id="novoNome"
-                                   name="nome"
+                                   name="name"
                                    class="form-control"
+                                   maxlength="150"
                                    placeholder="Ex: Ana Paula Souza"
                                    required>
 
                         </div>
+
+                        <!-- CPF -->
+
+                        <div class="mb-3">
+
+                            <label for="novoCpf"
+                                   class="form-label fw-semibold small text-secondary">
+
+                                CPF
+
+                            </label>
+
+                            <input type="text"
+                                   id="novoCpf"
+                                   name="cpf"
+                                   class="form-control"
+                                   inputmode="numeric"
+                                   maxlength="14"
+                                   placeholder="000.000.000-00"
+                                   required>
+
+                        </div>
+
+                        <!-- MATRÍCULA -->
 
                         <div class="mb-3">
 
@@ -451,10 +539,36 @@
                                    id="novaMatricula"
                                    name="matricula"
                                    class="form-control"
+                                   inputmode="numeric"
+                                   maxlength="8"
+                                   pattern="[0-9]{8}"
                                    placeholder="Ex: 22401234"
                                    required>
 
                         </div>
+
+                        <!-- TELEFONE -->
+
+                        <div class="mb-3">
+
+                            <label for="novoTelefone"
+                                   class="form-label fw-semibold small text-secondary">
+
+                                Telefone com DDD
+
+                            </label>
+
+                            <input type="tel"
+                                   id="novoTelefone"
+                                   name="telefone"
+                                   class="form-control"
+                                   maxlength="15"
+                                   placeholder="(92) 99999-9999"
+                                   required>
+
+                        </div>
+
+                        <!-- E-MAIL -->
 
                         <div class="mb-3">
 
@@ -469,10 +583,14 @@
                                    id="novoEmail"
                                    name="email"
                                    class="form-control"
+                                   maxlength="255"
                                    placeholder="nome@ufam.edu.br"
+                                   autocomplete="off"
                                    required>
 
                         </div>
+
+                        <!-- SENHA -->
 
                         <div class="mb-3">
 
@@ -485,12 +603,41 @@
 
                             <input type="password"
                                    id="novaSenha"
-                                   name="senha"
+                                   name="password"
                                    class="form-control"
-                                   minlength="6"
+                                   minlength="8"
+                                   autocomplete="new-password"
+                                   required>
+
+                            <small class="text-muted">
+
+                                Mínimo de 8 caracteres.
+
+                            </small>
+
+                        </div>
+
+                        <!-- CONFIRMAR SENHA -->
+
+                        <div class="mb-3">
+
+                            <label for="confirmarNovaSenha"
+                                   class="form-label fw-semibold small text-secondary">
+
+                                Confirmar Senha
+
+                            </label>
+
+                            <input type="password"
+                                   id="confirmarNovaSenha"
+                                   class="form-control"
+                                   minlength="8"
+                                   autocomplete="new-password"
                                    required>
 
                         </div>
+
+                        <!-- DEFINIR PERFIL -->
 
                         <div class="form-check form-switch">
 
@@ -498,7 +645,6 @@
                                    type="checkbox"
                                    role="switch"
                                    id="qualificarComoEstagiarioAoCriar"
-                                   name="is_estagiario"
                                    checked>
 
                             <label class="form-check-label fw-semibold"
@@ -508,6 +654,14 @@
 
                             </label>
 
+                        </div>
+
+                        <!-- FEEDBACK DO CADASTRO -->
+
+                        <div id="mensagemNovoUsuario"
+                             class="alert d-none mt-3 mb-0"
+                             role="alert"
+                             aria-live="polite">
                         </div>
 
                     </div>
@@ -524,7 +678,8 @@
 
                         <button type="submit"
                                 id="btnSalvarNovoUsuario"
-                                class="btn btn-info text-dark fw-bold">
+                                class="btn btn-info text-dark fw-bold"
+                                disabled>
 
                             Salvar Usuário
 
@@ -540,14 +695,16 @@
 
     </div>
 
-    <!-- Bootstrap Bundle JS (para o modal) -->
+    <!-- ==========================================
+         SCRIPTS
+         ========================================== -->
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- ============================================================
-         INTEGRAÇÃO COM O BACKEND FASTAPI
-         ============================================================ -->
-
-    <script type="module" src="../static/js/painel-admin-estagiarios.js"></script>
+    <script type="module"
+            src="../static/js/painel-admin-estagiarios.js">
+    </script>
 
 </body>
+
 </html>

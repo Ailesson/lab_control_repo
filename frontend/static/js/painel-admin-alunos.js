@@ -30,8 +30,16 @@ const ROTA_USUARIOS = "/user/";
 const ROTA_STATUS_USUARIO = (id, novoStatus) =>
     `/user/${encodeURIComponent(id)}/status?novoStatus=${encodeURIComponent(novoStatus)}`;
 
-const ROTA_STATUS = (id, novoStatus) =>
-    `/reservation/status?reservation_id=${encodeURIComponent(id)}&status=${encodeURIComponent(novoStatus)}`;
+const ROTA_DEVOLVER_EMPRESTAR = (id, novoStatus, obs) => {
+
+    const parametros = new URLSearchParams({
+        reservation_id: String(id),
+        novo_status: novoStatus,
+        obs: obs
+    });
+
+    return `/reservation/devolver_emprestar?${parametros.toString()}`;
+};
 
 const ROTA_HISTORICO = (id) =>
     `/reservation/admin/user/${encodeURIComponent(id)}?user_id=${encodeURIComponent(id)}`;
@@ -137,6 +145,7 @@ async function carregarUsuarios() {
     const resposta = await apiRequest(ROTA_USUARIOS);
 
     if (!Array.isArray(resposta)) {
+
         throw new Error(
             "Resposta inválida da API de usuários."
         );
@@ -288,7 +297,6 @@ function pesquisarUsuarios() {
         normalizar(usuario.matricula).includes(termo) ||
 
         normalizar(usuario.email).includes(termo)
-
     );
 
     renderizarUsuarios(filtrados);
@@ -379,12 +387,7 @@ async function buscarReservasUsuario(id) {
 
     const rota = ROTA_HISTORICO(id);
 
-    console.log("ID do usuário:", id);
-    console.log("Rota de histórico:", rota);
-
     const reservas = await apiRequest(rota);
-
-    console.log("Reservas recebidas:", reservas);
 
     if (!Array.isArray(reservas)) {
 
@@ -445,12 +448,11 @@ function reservaEmprestada(reserva) {
         "em uso",
         "atrasado",
         "atrasada",
-        "overdue",
-        "reservado"
+        "overdue"
     ].includes(normalizar(reserva.status));
 }
 
-// Somente equipamentos devolvidos
+// Equipamentos devolvidos
 function reservaDevolvida(reserva) {
 
     return [
@@ -478,7 +480,8 @@ function reservaPendente(reserva) {
 
     return [
         "pending",
-        "pendente"
+        "pendente",
+        "reservado"
     ].includes(normalizar(reserva.status));
 }
 
@@ -496,7 +499,6 @@ function reservaCancelada(reserva) {
 // Verificar se o equipamento está atrasado
 function reservaAtrasada(reserva) {
 
-    // Somente equipamentos efetivamente emprestados
     if (!reservaEmprestada(reserva)) {
         return false;
     }
@@ -602,65 +604,37 @@ async function mostrarHistorico(id) {
         );
 
         // ==================================
-        // HISTÓRICO DE DEVOLUÇÕES
+        // HISTÓRICO DE RESERVAS ENCERRADAS
         // ==================================
 
-        // CORREÇÃO:
-        // Somente reservas com status de devolução
-        // serão apresentadas nesta seção.
-
         const historicoPassado = reservas
-        .filter(reserva =>
-            reservaDevolvida(reserva) ||
-            reservaRecusada(reserva)
-        )
-        .sort((a, b) => {
+            .filter(reserva =>
+                reservaDevolvida(reserva) ||
+                reservaRecusada(reserva)
+            )
+            .sort((a, b) => {
 
-            const dataA = new Date(
-                a.return_date || 0
-            ).getTime();
+                const dataA = new Date(
+                    a.return_date || 0
+                ).getTime();
 
-            const dataB = new Date(
-                b.return_date || 0
-            ).getTime();
+                const dataB = new Date(
+                    b.return_date || 0
+                ).getTime();
 
-            return (
-                (dataB || 0) - (dataA || 0)
-            ) || (
-                Number(b.id) - Number(a.id)
-            );
-        });
+                return (
+                    (dataB || 0) - (dataA || 0)
+                ) || (
+                    Number(b.id) - Number(a.id)
+                );
+            });
+
         // ==================================
         // EMPRÉSTIMOS ATRASADOS
         // ==================================
 
         const atrasadas = emprestimosAtivos.filter(
             reservaAtrasada
-        );
-
-        console.log(
-            "Todas as reservas:",
-            reservas
-        );
-
-        console.log(
-            "Empréstimos ativos:",
-            emprestimosAtivos
-        );
-
-        console.log(
-            "Aguardando retirada:",
-            reservasAguardandoRetirada
-        );
-
-        console.log(
-            "Histórico de devoluções:",
-            historicoPassado
-        );
-
-        console.log(
-            "Empréstimos atrasados:",
-            atrasadas
         );
 
         // ==================================
@@ -772,7 +746,7 @@ async function mostrarHistorico(id) {
 
                                     <strong>Data de saída:</strong>
 
-                                    ${formatarData(reserva.loan_date)}
+                                    ${formatarData(reserva.retirada_date)}
 
                                 </p>
 
@@ -804,13 +778,24 @@ async function mostrarHistorico(id) {
 
                                 </p>
 
-                                <p class="small bg-light p-2 rounded mb-0">
+                                <p class="small bg-light p-2 rounded mb-1">
 
-                                    <strong>Observações:</strong>
+                                    <strong>Observações da reserva:</strong>
 
                                     ${escapar(
                                         reserva.Obs
                                         || reserva.obs
+                                        || "Sem observações."
+                                    )}
+
+                                </p>
+
+                                <p class="small bg-light p-2 rounded mb-0">
+
+                                    <strong>Observações da retirada:</strong>
+
+                                    ${escapar(
+                                        reserva.obs_retirada
                                         || "Sem observações."
                                     )}
 
@@ -825,7 +810,7 @@ async function mostrarHistorico(id) {
         }
 
         // ==================================
-        // RENDERIZAR HISTÓRICO DE DEVOLUÇÕES
+        // RENDERIZAR HISTÓRICO ENCERRADO
         // ==================================
 
         if (historicoPassado.length === 0) {
@@ -833,7 +818,7 @@ async function mostrarHistorico(id) {
             containerPassado.innerHTML = `
                 <p class="text-muted small fst-italic">
 
-                    Nenhuma devolução concluída registrada.
+                    Nenhuma reserva encerrada registrada.
 
                 </p>
             `;
@@ -873,7 +858,11 @@ async function mostrarHistorico(id) {
 
                                 <strong>Saída:</strong>
 
-                                ${formatarData(reserva.loan_date)}
+                                ${
+                                    reservaRecusada(reserva)
+                                        ? "Não realizada"
+                                        : formatarData(reserva.retirada_date)
+                                }
 
                             </small>
 
@@ -889,7 +878,11 @@ async function mostrarHistorico(id) {
 
                                 <strong>Devolução efetiva:</strong>
 
-                                ${formatarData(reserva.return_date)}
+                                ${
+                                    reservaRecusada(reserva)
+                                        ? "Não realizada"
+                                        : formatarData(reserva.return_date)
+                                }
 
                             </small>
 
@@ -914,7 +907,7 @@ async function mostrarHistorico(id) {
 
                             <p class="small mb-1">
 
-                                <strong>Observações:</strong>
+                                <strong>Observações da reserva:</strong>
 
                                 ${escapar(
                                     reserva.Obs
@@ -926,12 +919,38 @@ async function mostrarHistorico(id) {
 
                             <p class="small mb-1">
 
+                                <strong>Observações da retirada:</strong>
+
+                                ${escapar(
+                                    reserva.obs_retirada
+                                    || "Sem observações."
+                                )}
+
+                            </p>
+
+                            <p class="small mb-1">
+
+                                <strong>Observações da devolução:</strong>
+
+                                ${escapar(
+                                    reserva.obs_return
+                                    || "Sem observações."
+                                )}
+
+                            </p>
+
+                            <p class="small mb-1">
+
                                 <strong>Status:</strong>
 
                                 <span class="badge bg-${
-                                    reservaRecusada(reserva) ? "danger" : "success"
+                                    reservaRecusada(reserva)
+                                        ? "danger"
+                                        : "success"
                                 }">
+
                                     ${escapar(reserva.status)}
+
                                 </span>
 
                             </p>
@@ -1154,39 +1173,21 @@ async function mostrarEquipamentos(id, atualizar = false) {
             reservaEmprestada
         );
 
-        console.log(
-            "Reservas aguardando saída:",
-            reservasSaida
-        );
-
-        console.log(
-            "Reservas aguardando retorno:",
-            reservasRetorno
-        );
-
-        // Preencher lista de saída
         preencherSelect(
             selectSaida,
-
             reservasSaida,
 
             reservasSaida.length
-
                 ? "Selecione o equipamento..."
-
                 : "Nenhum equipamento aguardando retirada"
         );
 
-        // Preencher lista de devolução
         preencherSelect(
             selectRetorno,
-
             reservasRetorno,
 
             reservasRetorno.length
-
                 ? "Selecione o equipamento..."
-
                 : "Nenhum empréstimo ativo"
         );
 
@@ -1237,6 +1238,7 @@ async function mostrarEquipamentos(id, atualizar = false) {
 
 // ==========================================
 // 11. ATUALIZAR STATUS DO EMPRÉSTIMO
+// NOVA ROTA: /reservation/devolver_emprestar
 // ==========================================
 
 async function atualizarEmprestimo(evento, operacao) {
@@ -1290,7 +1292,6 @@ async function atualizarEmprestimo(evento, operacao) {
         ? btnSalvarSaida
         : btnSalvarRetorno;
 
-    // ID da reserva selecionada
     const reservaId = selectEquipamento.value;
 
     if (!reservaId) {
@@ -1311,12 +1312,97 @@ async function atualizarEmprestimo(evento, operacao) {
         ? "Emprestar"
         : "Devolver";
 
+    // ==================================
+    // IDENTIFICAR FORMULÁRIO
+    // ==================================
+
+    const formulario = document.getElementById(
+        isSaida
+            ? "formSaida"
+            : "formRetorno"
+    );
+
+    // ==================================
+    // CAPTURAR FOTO
+    // ==================================
+
+    const campoFoto = formulario.querySelector(
+        'input[type="file"]'
+    );
+
+    // ==================================
+    // CAPTURAR OBSERVAÇÕES
+    // ==================================
+
+    const campoObs = formulario.querySelector(
+        'textarea[name="obs"]'
+    ) || formulario.querySelector("textarea");
+
+    // Verificar se os campos existem no HTML
+    if (!campoFoto || !campoObs) {
+
+        mostrarMensagemEquipamento(
+            "Os campos de foto e observações não foram encontrados no formulário.",
+            "danger"
+        );
+
+        return;
+    }
+
+    const foto = campoFoto.files?.[0];
+
+    const obs = campoObs.value.trim();
+
+    // ==================================
+    // VALIDAR FOTO
+    // ==================================
+
+    if (!foto || foto.size === 0) {
+
+        mostrarMensagemEquipamento(
+            "Selecione uma foto do equipamento.",
+            "warning"
+        );
+
+        return;
+    }
+
+    // ==================================
+    // VALIDAR OBSERVAÇÕES
+    // ==================================
+
+    if (obs.length > 255) {
+
+        mostrarMensagemEquipamento(
+            "As observações devem ter no máximo 255 caracteres.",
+            "warning"
+        );
+
+        return;
+    }
+
+    // ==================================
+    // MONTAR FORMDATA
+    // ==================================
+
+    const formData = new FormData();
+
+    formData.append("file", foto);
+
+    // ==================================
+    // MENSAGENS DA OPERAÇÃO
+    // ==================================
+
     const mensagemSucesso = isSaida
+
         ? "Saída registrada com sucesso!"
+
         : "Devolução registrada com sucesso!";
 
     const mensagemErro = isSaida
+
         ? "Não foi possível registrar a saída."
+
         : "Não foi possível registrar a devolução.";
 
     const textoOriginal = botao.textContent;
@@ -1347,25 +1433,34 @@ async function atualizarEmprestimo(evento, operacao) {
 
     try {
 
-        // Montar a rota de atualização
-        const rota = ROTA_STATUS(
+        // ==================================
+        // MONTAR NOVA ROTA
+        // ==================================
+
+        const rota = ROTA_DEVOLVER_EMPRESTAR(
             reservaId,
-            novoStatus
+            novoStatus,
+            obs
         );
 
         console.log("ID do aluno:", alunoId);
+
         console.log("ID da reserva:", reservaId);
+
         console.log("Novo status:", novoStatus);
-        console.log("Rota utilizada:", rota);
+
+        console.log("Arquivo selecionado:", foto.name);
 
         // ==================================
-        // ATUALIZAR STATUS NO BACKEND
+        // ENVIAR REQUISIÇÃO AO BACKEND
         // ==================================
 
         const resposta = await apiRequest(
             rota,
             {
-                method: "PATCH"
+                method: "PATCH",
+
+                body: formData
             }
         );
 
@@ -1396,8 +1491,11 @@ async function atualizarEmprestimo(evento, operacao) {
         } else {
 
             mostrarMensagemEquipamento(
+
                 "Operação registrada, mas não foi possível " +
+
                 "atualizar a lista. Reabra o modal.",
+
                 "warning"
             );
         }
@@ -1414,17 +1512,24 @@ async function atualizarEmprestimo(evento, operacao) {
             listaEquipamentosValida = false;
 
             mostrarMensagemEquipamento(
+
                 "Operação registrada, mas não foi possível " +
+
                 "atualizar os equipamentos. Reabra o modal.",
+
                 "warning"
             );
 
         } else {
 
-            // Atualizar dados antes de permitir nova tentativa
+            // Atualizar os dados antes de permitir
+            // uma nova tentativa
             listaEquipamentosValida = false;
 
-            await mostrarEquipamentos(alunoId, true);
+            await mostrarEquipamentos(
+                alunoId,
+                true
+            );
 
             mostrarMensagemEquipamento(
                 erro.message || mensagemErro,

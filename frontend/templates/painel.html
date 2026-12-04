@@ -18,8 +18,12 @@
 
 <body class="bg-light">
 
-    <!-- Barra de navegação -->
+    <!-- ============================================================
+         BARRA DE NAVEGAÇÃO
+         ============================================================ -->
+
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
+
         <div class="container d-flex justify-content-between align-items-center gap-2">
 
             <span class="navbar-brand mb-0 h1 text-wrap">
@@ -30,20 +34,29 @@
 
                 <span class="navbar-text mb-0 text-light text-nowrap"
                       id="perfilUsuario">
+
                     Perfil: carregando...
+
                 </span>
 
                 <button type="button"
                         id="btnSair"
                         class="btn btn-outline-light btn-sm">
+
                     Sair
+
                 </button>
 
             </div>
+
         </div>
+
     </nav>
 
-    <!-- Conteúdo principal -->
+    <!-- ============================================================
+         CONTEÚDO PRINCIPAL
+         ============================================================ -->
+
     <main class="container pb-4">
 
         <!-- Mensagens do sistema -->
@@ -71,37 +84,51 @@
 
             </div>
 
+            <!-- Filtro: todos -->
             <button type="button"
                     class="btn btn-outline-secondary btn-sm filtro-chip active"
                     data-filtro="todos">
+
                 Todos
+
             </button>
 
+            <!-- Filtro: disponíveis -->
             <button type="button"
                     class="btn btn-outline-secondary btn-sm filtro-chip"
                     data-filtro="disponivel">
+
                 Disponíveis
+
             </button>
 
+            <!-- Filtro: bloqueados -->
             <button type="button"
                     class="btn btn-outline-secondary btn-sm filtro-chip"
                     data-filtro="bloqueado"
                     disabled
                     title="A API atual não informa equipamentos bloqueados">
+
                 Bloqueados
+
             </button>
 
         </div>
 
         <div class="row">
 
-            <!-- Reservas ativas -->
+            <!-- ====================================================
+                 RESERVAS ATIVAS
+                 ==================================================== -->
+
             <aside class="col-md-3 mb-4">
 
                 <div class="card shadow-sm border-0">
 
                     <div class="card-header bg-secondary text-white fw-bold">
+
                         Reservas Ativas
+
                     </div>
 
                     <!-- Reservas carregadas pelo JavaScript -->
@@ -109,7 +136,9 @@
                         id="listaReservas">
 
                         <li class="list-group-item text-muted small">
+
                             Carregando reservas...
+
                         </li>
 
                     </ul>
@@ -131,13 +160,18 @@
 
             </aside>
 
-            <!-- Tabela de equipamentos -->
+            <!-- ====================================================
+                 TABELA DE EQUIPAMENTOS
+                 ==================================================== -->
+
             <section class="col-md-9">
 
                 <div class="card shadow-sm border-0">
 
                     <div class="card-header bg-primary text-white fw-bold">
+
                         Equipamentos Disponíveis
+
                     </div>
 
                     <div class="card-body p-0 table-responsive">
@@ -148,10 +182,23 @@
                             <thead class="table-light">
 
                                 <tr>
-                                    <th class="ps-3">Equipamento</th>
-                                    <th>Status</th>
-                                    <th>Estoque disponível</th>
-                                    <th class="pe-3 text-end">Ação</th>
+
+                                    <th class="ps-3">
+                                        Equipamento
+                                    </th>
+
+                                    <th>
+                                        Status
+                                    </th>
+
+                                    <th>
+                                        Estoque disponível / Total
+                                    </th>
+
+                                    <th class="pe-3 text-end">
+                                        Ação
+                                    </th>
+
                                 </tr>
 
                             </thead>
@@ -160,12 +207,14 @@
                             <tbody id="corpoEquipamentos">
 
                                 <tr>
+
                                     <td colspan="4"
                                         class="text-center text-muted py-4">
 
                                         Carregando equipamentos...
 
                                     </td>
+
                                 </tr>
 
                             </tbody>
@@ -196,6 +245,7 @@
 
             <div class="modal-content border-0 shadow">
 
+                <!-- Cabeçalho -->
                 <div class="modal-header bg-primary text-white border-0">
 
                     <h5 class="modal-title fw-bold"
@@ -213,43 +263,90 @@
 
                 </div>
 
+                <!-- Corpo do modal -->
                 <div class="modal-body text-center p-4">
 
-                    <!-- Fotografia do equipamento -->
-                    <div class="text-muted small border rounded py-4 mb-3">
-                        Sem foto cadastrada
+                    <!-- ==========================================
+                         FOTOGRAFIA DO EQUIPAMENTO
+                         ========================================== -->
+
+                    <div class="mb-3">
+
+                        <img id="detalhesImagem"
+                             class="img-fluid rounded border shadow-sm d-none"
+                             alt="Fotografia do equipamento"
+                             style="
+                                 width: 100%;
+                                 max-width: 400px;
+                                 height: 250px;
+                                 object-fit: contain;
+                             ">
+
+                        <!-- Mensagem quando não houver fotografia -->
+                        <div id="detalhesSemImagem"
+                             class="text-muted small border rounded py-4">
+
+                            <span class="d-block fs-1 mb-2">
+
+                                📷
+
+                            </span>
+
+                            Sem foto cadastrada
+
+                        </div>
+
                     </div>
 
-                    <!-- Nome -->
+                    <!-- ==========================================
+                         NOME DO EQUIPAMENTO
+                         ========================================== -->
+
                     <h5 class="fw-bold mb-1"
                         id="detalhesNome">
+
                         —
+
                     </h5>
 
-                    <!-- Código -->
+                    <!-- ==========================================
+                         CÓDIGO DO EQUIPAMENTO
+                         ========================================== -->
+
                     <span class="badge bg-secondary mb-3"
                           id="detalhesCodigo">
+
                         Código: —
+
                     </span>
 
-                    <!-- Descrição -->
+                    <!-- ==========================================
+                         DESCRIÇÃO
+                         ========================================== -->
+
                     <p class="text-muted small px-3"
                        id="detalhesDescricao">
                     </p>
 
-                    <!-- Estoque -->
+                    <!-- ==========================================
+                         ESTOQUE DISPONÍVEL / TOTAL
+                         ========================================== -->
+
                     <p class="mb-0 small">
 
-                        Quantidade disponível:
+                        Quantidade disponível / total:
 
                         <strong id="detalhesEstoque">
+
                             —
+
                         </strong>
 
                     </p>
 
                 </div>
 
+                <!-- Rodapé do modal -->
                 <div class="modal-footer bg-light border-0 justify-content-between">
 
                     <button type="button"
@@ -290,6 +387,7 @@
 
             <div class="modal-content border-0 shadow">
 
+                <!-- Cabeçalho -->
                 <div class="modal-header bg-primary text-white border-0">
 
                     <h5 class="modal-title fw-bold"
@@ -312,14 +410,21 @@
 
                     <div class="modal-body">
 
-                        <!-- Equipamento selecionado -->
+                        <!-- ======================================
+                             EQUIPAMENTO SELECIONADO
+                             ====================================== -->
+
                         <p class="text-muted small mb-1">
+
                             Equipamento selecionado:
+
                         </p>
 
                         <p class="fw-bold"
                            id="reservaEquipamentoNome">
+
                             —
+
                         </p>
 
                         <!-- Identificador do componente -->
@@ -327,7 +432,10 @@
                                id="reservaEquipamentoId"
                                name="component_id">
 
-                        <!-- Quantidade -->
+                        <!-- ======================================
+                             QUANTIDADE
+                             ====================================== -->
+
                         <div class="mb-3">
 
                             <label for="reservaQuantidade"
@@ -352,7 +460,10 @@
 
                         </div>
 
-                        <!-- Data de devolução -->
+                        <!-- ======================================
+                             DATA DE DEVOLUÇÃO
+                             ====================================== -->
+
                         <div class="mb-3">
 
                             <label for="dataDevolucao"
@@ -370,7 +481,10 @@
 
                         </div>
 
-                        <!-- Justificativa -->
+                        <!-- ======================================
+                             JUSTIFICATIVA
+                             ====================================== -->
+
                         <div class="mb-3">
 
                             <label for="selectJustificativa"
@@ -386,27 +500,39 @@
                                     required>
 
                                 <option value="">
+
                                     Selecione o motivo...
+
                                 </option>
 
                                 <option value="aula_pratica">
+
                                     Aula Prática / Laboratório
+
                                 </option>
 
                                 <option value="tcc">
+
                                     Projeto Final de Curso (TCC)
+
                                 </option>
 
                                 <option value="iniciacao_cientifica">
+
                                     Iniciação Científica (PIBIC/PAIC)
+
                                 </option>
 
                                 <option value="equipe_competicao">
+
                                     Equipe de Competição
+
                                 </option>
 
                                 <option value="outro">
+
                                     Outro...
+
                                 </option>
 
                             </select>
@@ -419,7 +545,10 @@
 
                         </div>
 
-                        <!-- Observações -->
+                        <!-- ======================================
+                             OBSERVAÇÕES
+                             ====================================== -->
+
                         <div class="mb-1">
 
                             <label for="observacoes"
@@ -445,6 +574,7 @@
 
                     </div>
 
+                    <!-- Rodapé do formulário -->
                     <div class="modal-footer bg-light border-0">
 
                         <button type="button"
@@ -487,6 +617,7 @@
 
             <div class="modal-content border-0 shadow">
 
+                <!-- Cabeçalho -->
                 <div class="modal-header bg-secondary text-white border-0">
 
                     <h5 class="modal-title fw-bold"
@@ -504,6 +635,7 @@
 
                 </div>
 
+                <!-- Corpo do modal -->
                 <div class="modal-body p-0 table-responsive">
 
                     <table class="table table-hover align-middle mb-0">
@@ -513,19 +645,27 @@
                             <tr>
 
                                 <th class="ps-4">
+
                                     Equipamento
+
                                 </th>
 
                                 <th>
+
                                     Registro
+
                                 </th>
 
                                 <th>
+
                                     Devolução prevista / efetiva
+
                                 </th>
 
                                 <th class="pe-4 text-end">
+
                                     Status
+
                                 </th>
 
                             </tr>
@@ -552,6 +692,7 @@
 
                 </div>
 
+                <!-- Rodapé -->
                 <div class="modal-footer bg-light border-0">
 
                     <button type="button"
@@ -570,10 +711,16 @@
 
     </div>
 
-    <!-- Bootstrap JavaScript -->
+    <!-- ============================================================
+         BOOTSTRAP JAVASCRIPT
+         ============================================================ -->
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Integração com o backend FastAPI -->
+    <!-- ============================================================
+         INTEGRAÇÃO COM O BACKEND FASTAPI
+         ============================================================ -->
+
     <script type="module" src="../static/js/painel.js"></script>
 
 </body>

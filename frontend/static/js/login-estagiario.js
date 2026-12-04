@@ -170,9 +170,7 @@ formulario.addEventListener("submit", async evento => {
     // ======================================
 
     const dados = {
-
-        username: identificacao,
-
+        email: identificacao,
         password: senha
     };
 
@@ -258,7 +256,7 @@ formulario.addEventListener("submit", async evento => {
         if (erro.status === 401) {
 
             mostrarErro(
-                "Matrícula, e-mail ou senha incorretos."
+                "E-mail ou senha incorretos."
             );
 
         } else if (erro.status === 403) {

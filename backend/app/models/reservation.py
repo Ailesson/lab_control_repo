@@ -46,11 +46,40 @@ class Reservation(Base):
         nullable=False
     )
 
+    image_return: Mapped[str | None] = mapped_column(
+                String(255),
+                nullable=True,
+                default=None
+            )
+
     return_date: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         default= None,
         nullable=True
     )
+
+    obs_return: Mapped[str]= mapped_column(
+            String(255),
+            nullable=True
+    )
+
+    image_retirada: Mapped[str | None] = mapped_column(
+                String(255),
+                nullable=True,
+                default=None
+            )
+
+    retirada_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        default= None,
+        nullable=True
+    )
+
+    obs_retirada: Mapped[str]= mapped_column(
+            String(255),
+            nullable=True
+    )
+
 
     expected_return_date: Mapped[datetime | None] = mapped_column(
             DateTime(timezone=True),
