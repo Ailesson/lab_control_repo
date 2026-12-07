@@ -91,7 +91,7 @@ def create_reservation(
 
     component = component_repository.get_by_id(db, reservation_data.component_id)
 
-    loan_date = datetime.now(ZoneInfo("America/Manaus"))
+    loan_date = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
 
     reservation = Reservation(
         user_id = current_user.id,

@@ -41,7 +41,7 @@ class PasswordReset(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(ZoneInfo("America/Manaus")),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None),
         nullable=False
     )
 

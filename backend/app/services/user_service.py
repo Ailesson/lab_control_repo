@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models import User, Status, PasswordReset
 from app.repositories import user_repository, password_reset_repository
 from app.schemas import UserCreate, UserUpdate, UserRoleUpdate, RedefinirSenha
@@ -179,8 +179,7 @@ def cpfSenha(
 
     token_hash = gerar_hash_token(token)
 
-    agora = datetime.now(ZoneInfo("America/Manaus")
-    )
+    agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
 
     expires_at = agora + timedelta(
         minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES
@@ -215,13 +214,14 @@ def cpfSenha(
 
     link = (
         f"{settings.FRONTEND_URL.rstrip('/')}"
-        f"/templates/redefinir_senha.html"
+        f"/templates/atualizacao_senha.html"
         f"#token={token}"
     )
-        
+
     email = email_service.recuperar_senha(user, link)
 
     return mensagem
+        
 
 
 
@@ -242,7 +242,7 @@ def redefinir_senha(
 
     agora = datetime.now(
         ZoneInfo("America/Manaus")
-    )
+    ).replace(tzinfo=None)
 
     password_reset = (
         password_reset_repository.get_by_token_hash(
@@ -278,7 +278,7 @@ def redefinir_senha(
 
         agora = datetime.now(
             ZoneInfo("America/Manaus")
-        )
+        ).replace(tzinfo=None)
 
         quantidade_atualizada = (
             password_reset_repository.consume_token(
@@ -296,12 +296,26 @@ def redefinir_senha(
 
         user.password_hash = nova_senha_hash
 
+        db.flush()
+
         password_reset_repository.invalidate_user_tokens(
             db,
             user.id
         )
 
         db.commit()
+
+        db.refresh(user)
+
+        print(f"Senha atualizada para o usuário ID: {user.id}")
+
+        print(
+            "Nova senha validada:",
+            verify_password(
+                dados.nova_senha,
+                user.password_hash
+            )
+        )
 
     except Exception:
 
