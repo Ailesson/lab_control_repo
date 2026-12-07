@@ -459,8 +459,14 @@ function reservaDevolvida(reserva) {
         "devolver",
         "returned",
         "devolvido",
-        "devolvida"
+        "devolvida",
+        "devolvido_atrasado"
     ].includes(normalizar(reserva.status));
+}
+
+function reservaDevolvidaComAtraso(reserva) {
+
+    return normalizar(reserva.status) === "devolvido_atrasado";
 }
 
 // Reservas recusadas
@@ -874,7 +880,7 @@ async function mostrarHistorico(id) {
 
                             </small>
 
-                            <small class="d-block text-success mb-2">
+                            <small class="d-block mb-2 ${reservaDevolvidaComAtraso(reserva)? "text-danger fw-bold": "text-success"}">
 
                                 <strong>Devolução efetiva:</strong>
 
@@ -946,10 +952,20 @@ async function mostrarHistorico(id) {
                                 <span class="badge bg-${
                                     reservaRecusada(reserva)
                                         ? "danger"
-                                        : "success"
+                                        : reservaDevolvidaComAtraso(reserva)
+                                            ? "warning text-dark"
+                                            : "success"
                                 }">
 
-                                    ${escapar(reserva.status)}
+                                    ${
+                                        reservaDevolvidaComAtraso(reserva)
+                                            ? "Devolvido com atraso"
+                                            : reservaDevolvida(reserva)
+                                                ? "Devolvido"
+                                                : reservaRecusada(reserva)
+                                                    ? "Recusado"
+                                                    : escapar(reserva.status)
+                                    }
 
                                 </span>
 

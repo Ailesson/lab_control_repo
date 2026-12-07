@@ -336,6 +336,9 @@ function badgeStatus(status) {
         devolvido: "secondary",
         devolvida: "secondary",
 
+        // Devolvidas com atraso
+        devolvido_atrasado: "warning text-dark",
+
         // Concluídas
         completed: "secondary",
         concluido: "secondary",
@@ -364,7 +367,10 @@ function badgeStatus(status) {
     return no(
         "span",
         `badge bg-${cores[normalizado] || "secondary"}`,
-        valor
+
+        normalizado === "devolvido_atrasado"
+            ? "Devolvido com atraso"
+            : valor
     );
 }
 
@@ -379,6 +385,7 @@ function reservaFinalizada(reserva) {
         "returned",
         "devolvido",
         "devolvida",
+        "devolvido_atrasado",
 
         "completed",
         "concluido",
@@ -746,11 +753,15 @@ function renderizarHistorico(ordenadas) {
 
                 : "Não informada";
 
-        const colDevolucao = no(
-            "td",
-            "",
-            devolucao
-        );
+                const colDevolucao = no(
+                    "td",
+
+                    normalizar(reserva.status) === "devolvido_atrasado"
+                        ? "text-danger fw-bold"
+                        : "",
+
+                    devolucao
+                );
 
         // ==================================
         // STATUS
