@@ -56,7 +56,31 @@ def create_reservation(
     current_user: User
 ):
     autorizado = autorizar(db, current_user)
-    
+
+    agora = datetime.now(
+        ZoneInfo("America/Manaus")
+    ).replace(tzinfo=None)
+
+    maximo = agora + timedelta(days=7)
+
+    data_devolucao = reservation_data.expected_return_date
+
+    if data_devolucao.tzinfo is not None:
+        data_devolucao = data_devolucao.astimezone(
+            ZoneInfo("America/Manaus")
+        ).replace(tzinfo=None)
+
+    if data_devolucao <= agora:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A data de devolução deve ser futura."
+        )
+
+    if data_devolucao > maximo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="O prazo máximo de empréstimo é de 7 dias."
+        )
     quantity = component_service.quantity_component_available(db, reservation_data.component_id)
 
     if quantity < reservation_data.quantity:
@@ -74,7 +98,7 @@ def create_reservation(
         component_id = component.id,
         quantity= reservation_data.quantity,
         loan_date = loan_date,
-        expected_return_date = reservation_data.expected_return_date.astimezone(ZoneInfo("America/Manaus")),
+        expected_return_date = data_devolucao,
         justificativa = reservation_data.justificativa,
         Obs = reservation_data.Obs
     )
