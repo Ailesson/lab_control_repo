@@ -23,6 +23,7 @@ class UserResponse(BaseModel):
     cpf: str | None = None
     matricula: str | None = None
     telefone: str | None = None
+    punicao: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -36,5 +37,6 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     telefone: str | None = None
     status: str | None = None
+    punicao: datetime | None = None
 
     

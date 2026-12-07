@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, and_, or_
 from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
+
 
 from app.models import Reservation, ReservationStatus
 
@@ -57,3 +58,26 @@ def atualizar_reservas_atrasadas(db: Session, agora: datetime):
     db.commit()
 
     return resultado.rowcount
+
+def get_reservas_para_notificacao(
+    db: Session,
+    agora: datetime,
+    limite: datetime
+):
+    return db.scalars(
+        select(Reservation).where(
+            Reservation.return_date.is_(None),or_(
+                and_(
+                    Reservation.status == ReservationStatus.BORROWED.value,
+                    Reservation.expected_return_date >= agora,
+                    Reservation.expected_return_date <= limite,
+                    Reservation.aviso_devolucao_enviado_em.is_(None)
+                ),
+                and_(
+                    Reservation.status == ReservationStatus.LATE.value,
+                    Reservation.expected_return_date < agora,
+                    Reservation.aviso_atraso_enviado_em.is_(None)
+                )
+            )
+        )
+    ).all()

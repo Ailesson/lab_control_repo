@@ -1,6 +1,6 @@
 // Cadastro FEEC — frontend estático + FastAPI.
 // Não adicione outro listener de submit ou outra máscara ao HTML.
-const API_URL = "http://127.0.0.1:8000";
+import { apiRequest } from "./api.js";
 const form = document.getElementById("form-cadastro");
 const mensagem = document.getElementById("mensagem-cadastro");
 
@@ -37,27 +37,11 @@ if (!form || !mensagem) {
   }
 
   async function enviarCadastro(dados) {
-    const resposta = await fetch(`${API_URL}/user/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dados)
-    });
-
-    const corpo = await resposta.json().catch(() => null);
-    if (resposta.ok) return corpo;
-
-    let detalhe = `Falha no cadastro (HTTP ${resposta.status}).`;
-    if (typeof corpo?.detail === "string") {
-      detalhe = corpo.detail;
-    } else if (Array.isArray(corpo?.detail)) {
-      detalhe = corpo.detail.map(erro => {
-        const local = (erro.loc || []).filter(p => p !== "body").join(".");
-        return `${local || "Campo"}: ${erro.msg}`;
-      }).join(" | ");
-    }
-    throw new Error(detalhe);
+      return await apiRequest("/user/", {
+          method: "POST",
+          body: JSON.stringify(dados)
+      });
   }
-
   form.addEventListener("submit", async evento => {
     evento.preventDefault();
     mensagem.classList.add("d-none");
@@ -101,6 +85,13 @@ if (!form || !mensagem) {
       }
       await enviarCadastro(dados);
       form.reset();
+
+      form.classList.remove("was-validated");
+
+      form.querySelectorAll("input, select, textarea").forEach(campo => {
+          campo.classList.remove("is-valid", "is-invalid");
+          campo.setCustomValidity("");
+      });
       mostrarMensagem(
         ENVIAR_VINCULO
           ? "Cadastro realizado! Você já pode fazer login."

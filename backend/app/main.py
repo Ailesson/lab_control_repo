@@ -48,45 +48,24 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# ==========================================
-# CONFIGURAÇÃO DO CORS
-# ==========================================
 
 origins = [
-
     settings.FRONTEND_URL.rstrip("/"),
-
-    # Docker
     "http://localhost:8081",
     "http://127.0.0.1:8081",
-
-    # Desenvolvimento com Live Server
     "http://localhost:5500",
-    "http://127.0.0.1:5500",
-
-    # Acesso pela rede local
-    "http://192.168.0.8:5500",
-    "http://10.228.1.32:5500"
-
+    "http://127.0.0.1:5500"
 ]
 
 app.add_middleware(
-
     CORSMiddleware,
-
     allow_origins=origins,
-
     allow_credentials=True,
-
     allow_methods=["*"],
-
     allow_headers=["*"]
-
 )
 
-# ==========================================
-# ARQUIVOS ESTÁTICOS
-# ==========================================
+
 
 app.mount(
 

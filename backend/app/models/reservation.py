@@ -15,6 +15,7 @@ class ReservationStatus(str, Enum):
     RETURNED = "devolvido"
     BLOCKED= "bloqueado"
     REFUSED= "recusado"
+    RETURNED_LATE = "devolvido_atrasado"
     
 
 
@@ -113,6 +114,18 @@ class Reservation(Base):
     component = relationship(
         "Component",
         back_populates="reservations"
+    )
+
+    aviso_devolucao_enviado_em: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+        default=None
+    )
+
+    aviso_atraso_enviado_em: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+        default=None
     )
 
     @property

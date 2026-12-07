@@ -93,6 +93,12 @@ class User(Base):
         nullable=True
     )
 
+    punicao: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=True,
+        default=None
+    )
+
     reservations = relationship(
         "Reservation",
         back_populates="user"

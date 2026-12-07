@@ -31,6 +31,20 @@ def autorizar(
             detail="Você não pode fazer reservas pois possui empréstimos atrasados!"
         )
 
+    agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
+
+    if user.punicao is not None and user.punicao > agora:
+
+        prazo = user.punicao.strftime("%d/%m/%Y às %H:%M")
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Você está temporariamente impedido de realizar "
+                f"novas reservas até {prazo}."
+            )
+        )
+
 
     return autorizado
 
@@ -195,15 +209,50 @@ def update_status(
     return reservation_updated
 
 
+def punicao(
+    reservation: Reservation,
+    db: Session
+) -> timedelta:
+
+    user = user_repository.get_by_id(
+        db, reservation.user_id
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuário não encontrado"
+        )
+
+    agora = reservation.return_date
+
+    atraso = agora - reservation.expected_return_date
+
+    if atraso > timedelta(0):
+
+        if user.punicao is None or user.punicao <= agora:
+
+            user.punicao = agora + atraso
+
+        else:
+
+            user.punicao += atraso
+
+    return atraso
+
+
+    
 async def devolver_emprestar(
     db: Session,
     reservation_id: int,
     novo_status: str,
     obs: str,
-    file: UploadFile = File(...)      
+    file: UploadFile = File(...)
 ):
 
-    reservation = reservation_repository.get_by_id(db, reservation_id)
+    reservation = reservation_repository.get_by_id(
+        db, reservation_id
+    )
 
     if reservation is None:
         raise HTTPException(
@@ -211,20 +260,59 @@ async def devolver_emprestar(
             detail="Reserva não encontrada"
         )
 
-    image_url = await salvar_imagem(file)
+    agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
 
-    if novo_status =="Emprestar":
+    if novo_status == "Emprestar":
+
+        if reservation.status != ReservationStatus.CONFIRMED.value:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Esta reserva não permite retirada."
+            )
+
+        image_url = await salvar_imagem(file)
+
         reservation.status = ReservationStatus.BORROWED.value
         reservation.obs_retirada = obs
         reservation.image_retirada = image_url
-        reservation.retirada_date = datetime.now(ZoneInfo("America/Manaus"))
-        
+        reservation.retirada_date = agora
 
-    if novo_status =="Devolver":
-        reservation.status = ReservationStatus.RETURNED.value
+    elif novo_status == "Devolver":
+
+        if (
+            reservation.status not in [
+                ReservationStatus.BORROWED.value,
+                ReservationStatus.LATE.value
+            ]
+            or reservation.return_date is not None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Esta reserva não permite devolução."
+            )
+
+        image_url = await salvar_imagem(file)
+
         reservation.obs_return = obs
         reservation.image_return = image_url
-        reservation.return_date = datetime.now(ZoneInfo("America/Manaus"))
+        reservation.return_date = agora
+
+        if agora > reservation.expected_return_date:
+
+            reservation.status = ReservationStatus.RETURNED_LATE.value
+
+            atraso = punicao(reservation, db)
+
+        else:
+
+            reservation.status = ReservationStatus.RETURNED.value
+
+    else:
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Operação inválida."
+        )
 
     return reservation_repository.update(db, reservation)
 
@@ -234,3 +322,64 @@ def verificar_atrasos(db: Session):
 
     return reservation_repository.atualizar_reservas_atrasadas(db,agora)
 
+
+def verificar_notificacoes(db: Session) -> int:
+
+    agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
+    limite = agora + timedelta(days=1)
+    reservas = reservation_repository.get_reservas_para_notificacao(db, agora, limite)
+
+    quantidade = 0
+
+    for reserva in reservas:
+        db.refresh(reserva)
+        agora = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
+
+        limite = agora + timedelta(days=1)
+
+        if reserva.return_date is not None:
+            continue
+
+
+        if (
+            reserva.status == ReservationStatus.BORROWED.value
+            and agora <= reserva.expected_return_date <= limite
+            and reserva.aviso_devolucao_enviado_em is None
+        ):
+
+            enviado = email_service.notificar_devolucao_proxima(
+                reserva
+            )
+
+            if enviado:
+
+                reserva.aviso_devolucao_enviado_em = datetime.now(
+                    ZoneInfo("America/Manaus")
+                ).replace(tzinfo=None)
+
+                db.commit()
+
+                quantidade += 1
+
+
+        elif (
+            reserva.status == ReservationStatus.LATE.value
+            and reserva.expected_return_date < agora
+            and reserva.aviso_atraso_enviado_em is None
+        ):
+
+            enviado = email_service.notificar_devolucao_atrasada(
+                reserva
+            )
+
+            if enviado:
+
+                reserva.aviso_atraso_enviado_em = datetime.now(
+                    ZoneInfo("America/Manaus")
+                ).replace(tzinfo=None)
+
+                db.commit()
+
+                quantidade += 1
+
+    return quantidade
