@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from enum import Enum
-
+from sqlalchemy import Index
 from sqlalchemy import String, Boolean, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -22,6 +22,21 @@ class Status(str, Enum):
 
 class User(Base):
     __tablename__ = "users"
+
+    __table_args__ = (
+
+        Index(
+            "ux_users_cpf",
+            "cpf",
+            unique=True
+        ),
+
+        Index(
+            "ux_users_matricula",
+            "matricula",
+            unique=True
+        ),
+    )
 
     id: Mapped[int] = mapped_column(
         primary_key=True,
@@ -72,7 +87,6 @@ class User(Base):
 
     cpf: Mapped[str] = mapped_column(
         String(11),
-        unique=True,
         nullable=False
     )
 
@@ -83,7 +97,6 @@ class User(Base):
 
     matricula: Mapped[str] = mapped_column(
         String(8),
-        unique=True,
         nullable=False
     )
 

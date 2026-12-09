@@ -2,7 +2,7 @@ import smtplib
 import ssl
 import logging
 
-from app.models import Reservation, ReservationStatus, User
+from app.models import Reservation, ReservationStatus, User, WaitingList
 
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -294,3 +294,62 @@ Esta é uma mensagem automática.
         assunto=assunto,
         mensagem=mensagem
     )   
+
+def notificar_fila_espera(
+    waiting: WaitingList
+) -> bool:
+
+    assunto = (
+        "Equipamento disponível - "
+        "Almoxarifado UFAM"
+    )
+
+    mensagem = f"""
+Olá, {waiting.user_name}!
+
+Informamos que o equipamento solicitado por você
+na fila de espera encontra-se disponível.
+
+Sua solicitação foi convertida automaticamente
+em uma reserva.
+
+DADOS DA RESERVA
+
+Número da reserva: {waiting.reservation_id}
+Equipamento: {waiting.component_name}
+Código: {waiting.component_code}
+Quantidade: {waiting.quantity}
+Período solicitado: {waiting.duration_days} dia(s)
+Devolução prevista: {
+    waiting.reservation.expected_return_date.strftime(
+        "%d/%m/%Y às %H:%M"
+    )
+}
+Status atual: {waiting.reservation.status}
+
+Acesse o sistema de almoxarifado para acompanhar
+a situação da sua reserva.
+
+Caso a reserva esteja pendente de aprovação,
+aguarde a confirmação da administração antes
+de realizar a retirada do equipamento.
+
+{settings.FRONTEND_URL.rstrip('/')}
+
+Atenciosamente,
+
+Almoxarifado do Laboratório de Energia e Controle
+Universidade Federal do Amazonas - UFAM
+
+Esta é uma mensagem automática.
+Por favor, não responda a este e-mail.
+"""
+
+    return enviar_email(
+
+        destinatario=waiting.user_email,
+
+        assunto=assunto,
+
+        mensagem=mensagem
+    )

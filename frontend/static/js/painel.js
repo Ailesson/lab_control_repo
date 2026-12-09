@@ -9,6 +9,9 @@ const LOGIN_URL = "./login.html";
 const ROTA_USUARIO = "/user/me";
 const ROTA_COMPONENTES = "/component/available";
 const ROTA_RESERVAS = "/reservation/";
+const ROTA_FILA = "/fila/";
+
+const INTERVALO_ATUALIZACAO = 30000;
 
 // ==========================================
 // 2. ELEMENTOS DO HTML
@@ -26,10 +29,7 @@ const elementos = {
     btnEnviarReserva: document.getElementById("btnEnviarReserva")
 };
 
-const selectJustificativa = document.getElementById(
-    "selectJustificativa"
-);
-
+const selectJustificativa = document.getElementById("selectJustificativa");
 const campoOutro = document.getElementById("campoOutro");
 
 // ==========================================
@@ -38,10 +38,21 @@ const campoOutro = document.getElementById("campoOutro");
 
 let equipamentos = [];
 let reservas = [];
+let filas = [];
+
+let filaCarregada = false;
+let erroFila = "";
 
 let filtroAtual = "todos";
 let equipamentoSelecionado = null;
+
+let modoSolicitacao = "reserva";
 let enviandoReserva = false;
+
+let versaoAtualizacao = 0;
+let atualizandoDados = 0;
+
+const cancelamentosEmAndamento = new Set();
 
 // ==========================================
 // 4. FUNÇÕES AUXILIARES
@@ -85,15 +96,92 @@ function obterEstoqueTotal(item) {
 function formatarEstoque(item) {
 
     const disponivel = item.quantity ?? "—";
-
     const total = obterEstoqueTotal(item);
 
     return `${disponivel}/${total ?? "—"}`;
 }
 
 // ==========================================
-// 6. FORMATAÇÃO DE DATAS
+// 6. VERIFICAR FILA DE ESPERA
 // ==========================================
+
+function minhaFilaAtiva(item) {
+
+    return filas.find(fila =>
+
+        normalizar(fila.status) === "aguardando" &&
+
+        String(fila.component_code) ===
+        String(item.component_id)
+    );
+}
+
+function totalFila(item) {
+
+    const valor = item.fila_total;
+
+    if (valor == null || valor === "") {
+        return null;
+    }
+
+    const total = Number(valor);
+
+    return Number.isInteger(total) && total >= 0
+        ? total
+        : null;
+}
+
+function acoesEquipamento(item) {
+
+    const estoque = Number(item.quantity);
+
+    const total = Number(obterEstoqueTotal(item));
+
+    const minhaFila = minhaFilaAtiva(item);
+
+    const pessoas = totalFila(item);
+
+    const temFila = pessoas > 0 || Boolean(minhaFila);
+
+    const ativo = item.is_active !== false && total > 0;
+
+    return {
+
+        minhaFila,
+
+        pessoas,
+
+        temFila,
+
+        reservar: ativo && estoque > 0 && !temFila,
+
+        entrar: ativo &&
+            filaCarregada &&
+            !minhaFila &&
+            (
+                estoque < total ||
+                temFila ||
+                pessoas === null
+            )
+    };
+}
+
+// ==========================================
+// 7. FORMATAÇÃO DE DATAS
+// ==========================================
+
+function interpretarData(valor) {
+
+    if (
+        typeof valor === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(valor)
+    ) {
+
+        return new Date(`${valor}-04:00`);
+    }
+
+    return new Date(valor);
+}
 
 function formatarData(valor) {
 
@@ -101,13 +189,16 @@ function formatarData(valor) {
         return "Não registrada";
     }
 
-    const data = new Date(valor);
+    const data = interpretarData(valor);
 
     if (Number.isNaN(data.getTime())) {
         return "Data inválida";
     }
 
-    return data.toLocaleString("pt-BR");
+    return data.toLocaleString("pt-BR", {
+
+        timeZone: "America/Manaus"
+    });
 }
 
 function formatarDataCurta(valor) {
@@ -116,42 +207,35 @@ function formatarDataCurta(valor) {
         return "Não informada";
     }
 
-    const data = new Date(valor);
+    const data = interpretarData(valor);
 
     if (Number.isNaN(data.getTime())) {
         return "Data inválida";
     }
 
-    return data.toLocaleDateString("pt-BR");
+    return data.toLocaleDateString("pt-BR", {
+
+        timeZone: "America/Manaus"
+    });
 }
 
 function calcularDiasRestantes(valor) {
 
     if (!valor) return null;
 
-    const data = new Date(valor);
+    const data = interpretarData(valor);
 
     if (Number.isNaN(data.getTime())) {
         return null;
     }
 
-    const hoje = new Date();
+    const diaManaus = instante => Math.floor(
 
-    const inicioHoje = new Date(
-        hoje.getFullYear(),
-        hoje.getMonth(),
-        hoje.getDate()
+        (instante.getTime() - 4 * 60 * 60 * 1000) /
+        86400000
     );
 
-    const dataPrevista = new Date(
-        data.getFullYear(),
-        data.getMonth(),
-        data.getDate()
-    );
-
-    return Math.round(
-        (dataPrevista - inicioHoje) / 86400000
-    );
+    return diaManaus(data) - diaManaus(new Date());
 }
 
 function textoPrazo(dias) {
@@ -172,7 +256,7 @@ function textoPrazo(dias) {
 }
 
 // ==========================================
-// 7. BUSCAR EQUIPAMENTO DA RESERVA
+// 8. BUSCAR EQUIPAMENTO DA RESERVA
 // ==========================================
 
 function buscarEquipamentoReserva(reserva) {
@@ -185,10 +269,10 @@ function buscarEquipamentoReserva(reserva) {
         reserva.component_code ?? ""
     ).trim();
 
-    // Priorizar código alfanumérico
     if (codigo) {
 
         const componente = equipamentos.find(item =>
+
             String(item.component_id ?? "").trim() === codigo
         );
 
@@ -197,12 +281,14 @@ function buscarEquipamentoReserva(reserva) {
         }
     }
 
-    // Buscar pelo ID numérico do banco
     if (reserva.component_id != null) {
 
         return equipamentos.find(item =>
+
             item.id != null &&
-            String(item.id) === String(reserva.component_id)
+
+            String(item.id) ===
+            String(reserva.component_id)
         );
     }
 
@@ -233,15 +319,14 @@ function codigoEquipamento(reserva) {
 }
 
 // ==========================================
-// 8. MENSAGENS E TRATAMENTO DE ERROS
+// 9. MENSAGENS E TRATAMENTO DE ERROS
 // ==========================================
 
 function mostrarMensagem(mensagem, tipo = "success") {
 
     elementos.mensagem.textContent = mensagem;
 
-    elementos.mensagem.className =
-        `alert alert-${tipo}`;
+    elementos.mensagem.className = `alert alert-${tipo}`;
 }
 
 function tratarErro(erro, lugar = "painel") {
@@ -268,8 +353,10 @@ function tratarErro(erro, lugar = "painel") {
     } else {
 
         mostrarMensagem(
+
             erro.message ||
             "Não foi possível carregar os dados.",
+
             "danger"
         );
     }
@@ -293,14 +380,12 @@ function linhaVazia(texto, colunas) {
 }
 
 // ==========================================
-// 9. STATUS DAS RESERVAS
+// 10. STATUS DAS RESERVAS E FILAS
 // ==========================================
 
 function badgeStatus(status) {
 
-    const valor = String(
-        status ?? "Não informado"
-    );
+    const valor = String(status ?? "Não informado");
 
     const normalizado = normalizar(valor);
 
@@ -358,24 +443,42 @@ function badgeStatus(status) {
         recusado: "danger",
         recusada: "danger",
 
+        // Fila de espera
+        aguardando: "warning text-dark",
+        convertido: "success",
+        expirado: "secondary",
+
         // Bloqueadas
         blocked: "danger",
         bloqueado: "danger",
         bloqueada: "danger"
     };
 
+    const nomes = {
+
+        devolvido_atrasado: "Devolvido com atraso",
+
+        aguardando: "Aguardando disponibilidade",
+
+        convertido: "Convertido em reserva",
+
+        cancelado: "Cancelado",
+
+        expirado: "Expirado"
+    };
+
     return no(
+
         "span",
+
         `badge bg-${cores[normalizado] || "secondary"}`,
 
-        normalizado === "devolvido_atrasado"
-            ? "Devolvido com atraso"
-            : valor
+        nomes[normalizado] || valor
     );
 }
 
 // ==========================================
-// 10. VERIFICAR RESERVAS FINALIZADAS
+// 11. VERIFICAR RESERVAS FINALIZADAS
 // ==========================================
 
 function reservaFinalizada(reserva) {
@@ -406,23 +509,22 @@ function reservaFinalizada(reserva) {
     ]);
 
     return statusFinalizados.has(
+
         normalizar(reserva.status)
     );
 }
 
 // ==========================================
-// 11. RENDERIZAR EQUIPAMENTOS
+// 12. RENDERIZAR EQUIPAMENTOS
 // ==========================================
 
 function renderizarEquipamentos() {
 
-    const termo = normalizar(
-        elementos.busca.value
-    );
+    const termo = normalizar(elementos.busca.value);
 
     const visiveis = equipamentos.filter(item => {
 
-        const disponivel = Number(item.quantity) > 0;
+        const disponivel = acoesEquipamento(item).reservar;
 
         const filtroOk =
 
@@ -436,7 +538,9 @@ function renderizarEquipamentos() {
         const textoBusca = normalizar(
 
             `${item.name ?? ""} ` +
+
             `${item.component_id ?? ""} ` +
+
             `${item.description ?? ""}`
         );
 
@@ -466,7 +570,9 @@ function renderizarEquipamentos() {
 
     for (const item of visiveis) {
 
-        const disponivel = Number(item.quantity) > 0;
+        const acoes = acoesEquipamento(item);
+
+        const disponivel = acoes.reservar;
 
         const tr = no(
             "tr",
@@ -490,7 +596,6 @@ function renderizarEquipamentos() {
 
         btnDetalhes.type = "button";
 
-        // Abrir detalhes do equipamento selecionado
         btnDetalhes.addEventListener("click", evento => {
 
             evento.preventDefault();
@@ -520,28 +625,86 @@ function renderizarEquipamentos() {
 
         const colStatus = no("td");
 
+        const statusEquipamento = item.is_active === false
+
+            ? "Inativo"
+
+            : acoes.temFila
+
+                ? "Fila de espera"
+
+                : disponivel
+
+                    ? "Disponível"
+
+                    : "Sem estoque";
+
         colStatus.append(
 
             no(
+
                 "span",
 
                 `badge bg-${
-                    disponivel ? "success" : "secondary"
+                    acoes.temFila
+                        ? "warning text-dark"
+                        : disponivel
+                            ? "success"
+                            : "secondary"
                 }`,
 
-                disponivel
-                    ? "Disponível"
-                    : "Sem estoque"
+                statusEquipamento
             )
         );
 
+        // Quantidade de pessoas na fila
+
+        if (acoes.pessoas !== null && acoes.pessoas > 0) {
+
+            colStatus.append(
+
+                no(
+
+                    "small",
+
+                    "d-block text-muted mt-1",
+
+                    `${acoes.pessoas} pessoa(s) na fila`
+                )
+            );
+        }
+
+        // Posição do usuário na fila
+
+        if (acoes.minhaFila) {
+
+            colStatus.append(
+
+                no(
+
+                    "small",
+
+                    "d-block fw-semibold mt-1",
+
+                    acoes.minhaFila.posicao == null
+
+                        ? "Você está na fila"
+
+                        : `Sua posição: ${acoes.minhaFila.posicao}º`
+                )
+            );
+        }
+
         // ==================================
-        // ESTOQUE DISPONÍVEL / TOTAL
+        // ESTOQUE
         // ==================================
 
         const colEstoque = no(
+
             "td",
+
             "fw-semibold",
+
             formatarEstoque(item)
         );
 
@@ -549,7 +712,7 @@ function renderizarEquipamentos() {
             "Quantidade disponível / quantidade total";
 
         // ==================================
-        // BOTÃO RESERVAR
+        // AÇÕES
         // ==================================
 
         const colAcao = no(
@@ -557,27 +720,91 @@ function renderizarEquipamentos() {
             "pe-3 text-end"
         );
 
-        const btnReserva = no(
-            "button",
-            "btn btn-primary btn-sm px-3",
-            "Reservar"
+        const grupoAcoes = no(
+
+            "div",
+
+            "d-flex flex-wrap gap-2 justify-content-end"
         );
 
-        btnReserva.type = "button";
+        // Botão de reserva normal
 
-        btnReserva.disabled = !disponivel;
+        if (acoes.reservar) {
 
-        btnReserva.addEventListener("click", () => {
+            const btnReserva = no(
 
-            abrirReserva(item);
-        });
+                "button",
 
-        colAcao.append(btnReserva);
+                "btn btn-primary btn-sm px-3",
+
+                "Reservar"
+            );
+
+            btnReserva.type = "button";
+
+            btnReserva.addEventListener("click", () => {
+
+                abrirReserva(item, "reserva");
+            });
+
+            grupoAcoes.append(btnReserva);
+        }
+
+        // Botão para entrar na fila
+
+        if (acoes.entrar) {
+
+            const btnFila = no(
+
+                "button",
+
+                "btn btn-warning btn-sm px-3",
+
+                "Entrar na fila"
+            );
+
+            btnFila.type = "button";
+
+            btnFila.addEventListener("click", () => {
+
+                abrirReserva(item, "fila");
+            });
+
+            grupoAcoes.append(btnFila);
+        }
+
+        // Equipamento indisponível
+
+        if (!acoes.reservar && !acoes.entrar) {
+
+            const indisponivel = no(
+
+                "button",
+
+                "btn btn-outline-secondary btn-sm",
+
+                acoes.minhaFila
+                    ? "Na fila"
+                    : "Indisponível"
+            );
+
+            indisponivel.type = "button";
+
+            indisponivel.disabled = true;
+
+            grupoAcoes.append(indisponivel);
+        }
+
+        colAcao.append(grupoAcoes);
 
         tr.append(
+
             colNome,
+
             colStatus,
+
             colEstoque,
+
             colAcao
         );
 
@@ -586,14 +813,13 @@ function renderizarEquipamentos() {
 }
 
 // ==========================================
-// 12. RENDERIZAR RESERVAS ATIVAS
+// 13. RENDERIZAR RESERVAS ATIVAS
 // ==========================================
 
 function renderizarReservasAtivas(ordenadas) {
 
     elementos.listaReservas.replaceChildren();
 
-    // Excluir recusadas, devolvidas e canceladas
     const reservasAtivas = ordenadas.filter(
 
         reserva => !reservaFinalizada(reserva)
@@ -604,8 +830,11 @@ function renderizarReservasAtivas(ordenadas) {
         elementos.listaReservas.append(
 
             no(
+
                 "li",
+
                 "list-group-item text-muted small",
+
                 "Nenhuma reserva ativa no momento."
             )
         );
@@ -615,26 +844,27 @@ function renderizarReservasAtivas(ordenadas) {
 
     for (const reserva of reservasAtivas) {
 
-        const li = no(
-            "li",
-            "list-group-item"
-        );
+        const li = no("li", "list-group-item");
 
         const codigo = no(
+
             "small",
+
             "text-muted d-block",
+
             `Código: ${codigoEquipamento(reserva)}`
         );
 
         const nome = no(
+
             "strong",
+
             "",
+
             nomeEquipamento(reserva)
         );
 
-        const status = badgeStatus(
-            reserva.status
-        );
+        const status = badgeStatus(reserva.status);
 
         status.classList.add("mt-1");
 
@@ -643,8 +873,11 @@ function renderizarReservasAtivas(ordenadas) {
         const dias = calcularDiasRestantes(data);
 
         const devolucao = no(
+
             "small",
+
             "d-block mt-2",
+
             `Devolução: ${formatarDataCurta(data)}`
         );
 
@@ -662,11 +895,17 @@ function renderizarReservasAtivas(ordenadas) {
         );
 
         li.append(
+
             codigo,
+
             nome,
+
             no("br"),
+
             status,
+
             devolucao,
+
             prazo
         );
 
@@ -675,7 +914,415 @@ function renderizarReservasAtivas(ordenadas) {
 }
 
 // ==========================================
-// 13. RENDERIZAR HISTÓRICO
+// 14. CRIAR PAINEL DA FILA DE ESPERA
+// ==========================================
+
+function prepararPainelFila() {
+
+    let lista = document.getElementById("listaFilaEspera");
+
+    if (lista) return lista;
+
+    const card = no(
+
+        "section",
+
+        "card shadow-sm border-0 mt-3"
+    );
+
+    card.id = "cardFilaEspera";
+
+    const cabecalho = no(
+
+        "div",
+
+        "card-header bg-warning text-dark fw-bold d-flex align-items-center justify-content-between gap-2"
+    );
+
+    cabecalho.append(
+
+        no("span", "", "Minha fila de espera")
+    );
+
+    const atualizar = no(
+
+        "button",
+
+        "btn btn-sm btn-outline-dark",
+
+        "Atualizar"
+    );
+
+    atualizar.type = "button";
+
+    atualizar.addEventListener("click", async () => {
+
+        atualizar.disabled = true;
+
+        try {
+
+            await atualizarDados();
+
+        } catch (erro) {
+
+            tratarErro(erro);
+
+        } finally {
+
+            atualizar.disabled = false;
+        }
+    });
+
+    cabecalho.append(atualizar);
+
+    lista = no(
+
+        "ul",
+
+        "list-group list-group-flush"
+    );
+
+    lista.id = "listaFilaEspera";
+
+    lista.setAttribute("aria-live", "polite");
+
+    lista.append(
+
+        no(
+
+            "li",
+
+            "list-group-item small text-muted",
+
+            "Carregando fila..."
+        )
+    );
+
+    card.append(cabecalho, lista);
+
+    const cardReservas = elementos.listaReservas.closest(".card");
+
+    (cardReservas || elementos.listaReservas).after(card);
+
+    return lista;
+}
+
+const listaFilaEspera = prepararPainelFila();
+
+// ==========================================
+// 15. RENDERIZAR FILA DE ESPERA
+// ==========================================
+
+function renderizarFila() {
+
+    listaFilaEspera.replaceChildren();
+
+    if (!filaCarregada) {
+
+        listaFilaEspera.append(
+
+            no(
+
+                "li",
+
+                "list-group-item small text-danger",
+
+                erroFila ||
+                "Não foi possível consultar a fila."
+            )
+        );
+
+        return;
+    }
+
+    const ativas = filas.filter(
+
+        fila => normalizar(fila.status) === "aguardando"
+    );
+
+    const historico = filas.filter(
+
+        fila => normalizar(fila.status) !== "aguardando"
+    );
+
+    if (!ativas.length) {
+
+        listaFilaEspera.append(
+
+            no(
+
+                "li",
+
+                "list-group-item small text-muted",
+
+                "Você não está em nenhuma fila de espera."
+            )
+        );
+    }
+
+    // ======================================
+    // FILAS ATIVAS
+    // ======================================
+
+    for (const fila of ativas) {
+
+        const li = no("li", "list-group-item");
+
+        li.append(
+
+            no(
+
+                "small",
+
+                "text-muted d-block",
+
+                `Código: ${fila.component_code}`
+            ),
+
+            no(
+
+                "strong",
+
+                "d-block",
+
+                fila.component_name
+            ),
+
+            badgeStatus(fila.status),
+
+            no(
+
+                "small",
+
+                "d-block mt-2 fw-bold",
+
+                fila.posicao == null
+
+                    ? "Posição indisponível"
+
+                    : `Posição: ${fila.posicao}º`
+            ),
+
+            no(
+
+                "small",
+
+                "d-block",
+
+                `Quantidade: ${fila.quantity} un. | Período: ${fila.duration_days} dia(s)`
+            ),
+
+            no(
+
+                "small",
+
+                "d-block text-muted",
+
+                `Entrada: ${formatarData(fila.created_at)}`
+            )
+        );
+
+        const btnCancelar = no(
+
+            "button",
+
+            "btn btn-outline-danger btn-sm mt-2 w-100",
+
+            "Sair da fila"
+        );
+
+        btnCancelar.type = "button";
+
+        btnCancelar.disabled =
+            cancelamentosEmAndamento.has(fila.id);
+
+        btnCancelar.addEventListener("click", () => {
+
+            cancelarFila(fila);
+        });
+
+        li.append(btnCancelar);
+
+        listaFilaEspera.append(li);
+    }
+
+    // ======================================
+    // HISTÓRICO DA FILA
+    // ======================================
+
+    if (historico.length) {
+
+        const li = no("li", "list-group-item");
+
+        const detalhes = no("details", "small");
+
+        detalhes.append(
+
+            no(
+
+                "summary",
+
+                "fw-semibold",
+
+                `Histórico da fila (${historico.length})`
+            )
+        );
+
+        for (const fila of historico) {
+
+            const registro = no(
+
+                "div",
+
+                "border-top pt-2 mt-2"
+            );
+
+            registro.append(
+
+                no(
+
+                    "strong",
+
+                    "d-block",
+
+                    fila.component_name
+                ),
+
+                badgeStatus(fila.status),
+
+                no(
+
+                    "small",
+
+                    "d-block text-muted",
+
+                    `Entrada: ${formatarDataCurta(fila.created_at)}`
+                )
+            );
+
+            if (fila.reservation_id != null) {
+
+                registro.append(
+
+                    no(
+
+                        "small",
+
+                        "d-block",
+
+                        `Reserva #${fila.reservation_id}`
+                    )
+                );
+            }
+
+            detalhes.append(registro);
+        }
+
+        li.append(detalhes);
+
+        listaFilaEspera.append(li);
+    }
+}
+
+// ==========================================
+// 16. CANCELAR PARTICIPAÇÃO NA FILA
+// ==========================================
+
+async function cancelarFila(fila) {
+
+    if (cancelamentosEmAndamento.has(fila.id)) {
+        return;
+    }
+
+    const confirmar = window.confirm(
+
+        `Deseja sair da fila de ${fila.component_name}? Você perderá sua posição.`
+    );
+
+    if (!confirmar) return;
+
+    cancelamentosEmAndamento.add(fila.id);
+
+    renderizarFila();
+
+    try {
+
+        const resposta = await apiRequest(
+
+            `${ROTA_FILA}${encodeURIComponent(fila.id)}/cancelar`,
+
+            {
+                method: "PATCH"
+            }
+        );
+
+        versaoAtualizacao++;
+
+        filas = filas.map(item =>
+
+            item.id === fila.id
+                ? resposta
+                : item
+        );
+
+        renderizarFila();
+
+        renderizarEquipamentos();
+
+        mostrarMensagem(
+
+            "Participação na fila cancelada.",
+
+            "success"
+        );
+
+        try {
+
+            await atualizarDados();
+
+        } catch (erro) {
+
+            if (erro.status === 401) {
+
+                tratarErro(erro);
+
+            } else {
+
+                mostrarMensagem(
+
+                    "Fila cancelada, mas não foi possível atualizar os dados.",
+
+                    "warning"
+                );
+            }
+        }
+
+    } catch (erro) {
+
+        tratarErro(erro);
+
+        if (erro.status === 409) {
+
+            try {
+
+                await atualizarDados();
+
+            } catch (falha) {
+
+                tratarErro(falha);
+            }
+        }
+
+    } finally {
+
+        cancelamentosEmAndamento.delete(fila.id);
+
+        renderizarFila();
+    }
+}
+
+// ==========================================
+// 17. RENDERIZAR HISTÓRICO DE RESERVAS
 // ==========================================
 
 function renderizarHistorico(ordenadas) {
@@ -687,7 +1334,9 @@ function renderizarHistorico(ordenadas) {
         elementos.corpoHistorico.append(
 
             linhaVazia(
+
                 "Nenhuma reserva registrada.",
+
                 4
             )
         );
@@ -699,51 +1348,43 @@ function renderizarHistorico(ordenadas) {
 
         const tr = no("tr");
 
-        // ==================================
-        // EQUIPAMENTO
-        // ==================================
-
         const colNome = no("td", "ps-4");
 
         colNome.append(
 
             no(
+
                 "strong",
+
                 "",
+
                 nomeEquipamento(reserva)
             ),
 
             no("br"),
 
             no(
+
                 "small",
+
                 "text-muted",
 
-                `Reserva #${reserva.id} | ${
-                    reserva.quantity
-                } un.`
+                `Reserva #${reserva.id} | ${reserva.quantity} un.`
             )
         );
 
-        // ==================================
-        // DATA DE REGISTRO
-        // ==================================
-
         const colRetirada = no(
+
             "td",
+
             "",
+
             formatarData(reserva.loan_date)
         );
 
-        // ==================================
-        // DATA DA DEVOLUÇÃO
-        // ==================================
-
         const devolucao = reserva.return_date
 
-            ? formatarData(
-                reserva.return_date
-            )
+            ? formatarData(reserva.return_date)
 
             : reserva.expected_return_date
 
@@ -753,33 +1394,34 @@ function renderizarHistorico(ordenadas) {
 
                 : "Não informada";
 
-                const colDevolucao = no(
-                    "td",
+        const colDevolucao = no(
 
-                    normalizar(reserva.status) === "devolvido_atrasado"
-                        ? "text-danger fw-bold"
-                        : "",
-
-                    devolucao
-                );
-
-        // ==================================
-        // STATUS
-        // ==================================
-
-        const colStatus = no(
             "td",
-            "pe-4 text-end"
+
+            normalizar(reserva.status) === "devolvido_atrasado"
+
+                ? "text-danger fw-bold"
+
+                : "",
+
+            devolucao
         );
 
+        const colStatus = no("td", "pe-4 text-end");
+
         colStatus.append(
+
             badgeStatus(reserva.status)
         );
 
         tr.append(
+
             colNome,
+
             colRetirada,
+
             colDevolucao,
+
             colStatus
         );
 
@@ -787,47 +1429,44 @@ function renderizarHistorico(ordenadas) {
     }
 }
 
-// ==========================================
-// 14. RENDERIZAR TODAS AS RESERVAS
-// ==========================================
-
 function renderizarReservas() {
 
     const ordenadas = [...reservas].sort((a, b) => {
 
         const dataA = new Date(
+
             a.loan_date ?? a.created_at ?? 0
+
         ).getTime();
 
         const dataB = new Date(
+
             b.loan_date ?? b.created_at ?? 0
+
         ).getTime();
 
         return (dataB || 0) - (dataA || 0);
     });
 
-    // Somente reservas não finalizadas
     renderizarReservasAtivas(ordenadas);
 
-    // Todas as reservas no histórico
     renderizarHistorico(ordenadas);
 }
 
 // ==========================================
-// 15. IDENTIFICAR MODAL DE DETALHES
+// 18. IDENTIFICAR MODAL DE DETALHES
 // ==========================================
 
 function obterModalDetalhes() {
 
     const modais = Array.from(
+
         document.querySelectorAll('[id="modalDetalhes"]')
     );
 
     if (!modais.length) {
 
-        console.error(
-            "Modal modalDetalhes não encontrado."
-        );
+        console.error("Modal modalDetalhes não encontrado.");
 
         return null;
     }
@@ -835,25 +1474,30 @@ function obterModalDetalhes() {
     if (modais.length > 1) {
 
         console.warn(
+
             "Existem modais com o ID modalDetalhes duplicado."
         );
     }
 
-    // Verificar se o modal possui os campos necessários
     const modaisValidos = modais.filter(modal =>
 
         modal.querySelector("#detalhesNome") &&
+
         modal.querySelector("#detalhesCodigo") &&
+
         modal.querySelector("#detalhesDescricao") &&
+
         modal.querySelector("#detalhesEstoque") &&
+
         modal.querySelector("#btnDetalhesReservar") &&
+
         modal.querySelector(".modal-body")
     );
 
-    // Priorizar o modal que possui os elementos de imagem
     return modaisValidos.find(modal =>
 
         modal.querySelector("#detalhesImagem") &&
+
         modal.querySelector("#detalhesSemImagem")
 
     ) || modaisValidos[0] || null;
@@ -862,22 +1506,17 @@ function obterModalDetalhes() {
 const modalDetalhesEl = obterModalDetalhes();
 
 // ==========================================
-// 16. CRIAR ELEMENTOS DA IMAGEM
+// 19. PREPARAR IMAGEM DO EQUIPAMENTO
 // ==========================================
 
 function prepararElementosImagem(modal) {
 
     const modalBody = modal.querySelector(".modal-body");
 
-    let imagem = modal.querySelector(
-        "#detalhesImagem"
-    );
+    let imagem = modal.querySelector("#detalhesImagem");
 
-    let semImagem = modal.querySelector(
-        "#detalhesSemImagem"
-    );
+    let semImagem = modal.querySelector("#detalhesSemImagem");
 
-    // Se os elementos já existem, utilizar os existentes
     if (imagem && semImagem) {
 
         return {
@@ -886,17 +1525,14 @@ function prepararElementosImagem(modal) {
         };
     }
 
-    // Criar container da fotografia
-    const container = no(
-        "div",
-        "text-center mb-3"
-    );
+    const container = no("div", "text-center mb-3");
 
-    // Criar imagem, caso não exista
     if (!imagem) {
 
         imagem = no(
+
             "img",
+
             "img-fluid rounded border shadow-sm d-none"
         );
 
@@ -906,32 +1542,39 @@ function prepararElementosImagem(modal) {
     }
 
     imagem.style.width = "100%";
+
     imagem.style.maxWidth = "400px";
+
     imagem.style.height = "250px";
+
     imagem.style.objectFit = "contain";
 
-    // Criar mensagem de ausência de fotografia
     if (!semImagem) {
 
         semImagem = no(
+
             "div",
+
             "text-muted small border rounded py-4"
         );
 
         semImagem.id = "detalhesSemImagem";
 
-        semImagem.textContent =
-            "📷 Sem foto cadastrada";
+        semImagem.textContent = "📷 Sem foto cadastrada";
     }
 
-    // Remover mensagem estática do HTML antigo
     const mensagemAntiga = Array.from(
+
         modalBody.children
+
     ).find(elemento =>
 
         elemento !== imagem &&
+
         elemento !== semImagem &&
+
         !elemento.contains(imagem) &&
+
         !elemento.contains(semImagem) &&
 
         normalizar(elemento.textContent) ===
@@ -939,13 +1582,11 @@ function prepararElementosImagem(modal) {
     );
 
     if (mensagemAntiga) {
+
         mensagemAntiga.remove();
     }
 
-    container.append(
-        imagem,
-        semImagem
-    );
+    container.append(imagem, semImagem);
 
     modalBody.prepend(container);
 
@@ -956,7 +1597,7 @@ function prepararElementosImagem(modal) {
 }
 
 // ==========================================
-// 17. CARREGAR IMAGEM DO EQUIPAMENTO
+// 20. CARREGAR IMAGEM DO EQUIPAMENTO
 // ==========================================
 
 function carregarImagemEquipamento(item, modal) {
@@ -964,25 +1605,24 @@ function carregarImagemEquipamento(item, modal) {
     const { imagem, semImagem } =
         prepararElementosImagem(modal);
 
-    // Limpar os eventos anteriores
     imagem.onload = null;
+
     imagem.onerror = null;
 
-    // Limpar a fotografia anterior
     imagem.removeAttribute("src");
 
     imagem.classList.add("d-none");
 
     semImagem.classList.remove("d-none");
 
-    semImagem.textContent =
-        "📷 Sem foto cadastrada";
+    semImagem.textContent = "📷 Sem foto cadastrada";
 
-    // Verificar se o equipamento possui fotografia
     if (!item.image_url) {
 
         console.warn(
+
             "Equipamento sem image_url:",
+
             item.component_id
         );
 
@@ -991,39 +1631,27 @@ function carregarImagemEquipamento(item, modal) {
 
     try {
 
-        // Montar URL utilizando endereço do backend
         const urlImagem = new URL(
+
             item.image_url,
+
             API_URL
         );
 
-        // Permitir somente imagens do próprio backend
         if (
 
-            urlImagem.origin !==
-            new URL(API_URL).origin ||
+            urlImagem.origin !== new URL(API_URL).origin ||
 
-            !["http:", "https:"].includes(
-                urlImagem.protocol
-            )
+            !["http:", "https:"].includes(urlImagem.protocol)
 
         ) {
 
-            throw new Error(
-                "URL da imagem inválida."
-            );
+            throw new Error("URL da imagem inválida.");
         }
 
-        imagem.alt =
-            `Fotografia de ${item.name}`;
+        imagem.alt = `Fotografia de ${item.name}`;
 
-        semImagem.textContent =
-            "Carregando fotografia...";
-
-
-        // ==================================
-        // IMAGEM CARREGADA COM SUCESSO
-        // ==================================
+        semImagem.textContent = "Carregando fotografia...";
 
         imagem.onload = () => {
 
@@ -1031,10 +1659,6 @@ function carregarImagemEquipamento(item, modal) {
 
             semImagem.classList.add("d-none");
         };
-
-        // ==================================
-        // ERRO AO CARREGAR IMAGEM
-        // ==================================
 
         imagem.onerror = () => {
 
@@ -1046,7 +1670,9 @@ function carregarImagemEquipamento(item, modal) {
                 "Não foi possível carregar a fotografia.";
 
             console.error(
+
                 "Erro ao carregar imagem:",
+
                 urlImagem.href
             );
         };
@@ -1055,22 +1681,18 @@ function carregarImagemEquipamento(item, modal) {
 
     } catch (erro) {
 
-        console.error(
-            "Erro ao processar imagem:",
-            erro
-        );
+        console.error("Erro ao processar imagem:", erro);
 
         imagem.classList.add("d-none");
 
         semImagem.classList.remove("d-none");
 
-        semImagem.textContent =
-            "Fotografia indisponível.";
+        semImagem.textContent = "Fotografia indisponível.";
     }
 }
 
 // ==========================================
-// 18. ABRIR MODAL DE DETALHES
+// 21. ABRIR MODAL DE DETALHES
 // ==========================================
 
 function abrirDetalhes(item) {
@@ -1078,7 +1700,9 @@ function abrirDetalhes(item) {
     if (!item) {
 
         mostrarMensagem(
+
             "Equipamento não encontrado.",
+
             "danger"
         );
 
@@ -1088,7 +1712,9 @@ function abrirDetalhes(item) {
     if (!modalDetalhesEl) {
 
         mostrarMensagem(
+
             "Modal de detalhes não encontrado ou incompleto.",
+
             "danger"
         );
 
@@ -1097,87 +1723,208 @@ function abrirDetalhes(item) {
 
     equipamentoSelecionado = item;
 
-    // Buscar elementos dentro do próprio modal
-    const nome = modalDetalhesEl.querySelector(
-        "#detalhesNome"
-    );
+    const nome = modalDetalhesEl.querySelector("#detalhesNome");
 
-    const codigo = modalDetalhesEl.querySelector(
-        "#detalhesCodigo"
-    );
+    const codigo = modalDetalhesEl.querySelector("#detalhesCodigo");
 
-    const descricao = modalDetalhesEl.querySelector(
-        "#detalhesDescricao"
-    );
+    const descricao = modalDetalhesEl.querySelector("#detalhesDescricao");
 
-    const estoque = modalDetalhesEl.querySelector(
-        "#detalhesEstoque"
-    );
+    const estoque = modalDetalhesEl.querySelector("#detalhesEstoque");
 
-    const btnReservar = modalDetalhesEl.querySelector(
-        "#btnDetalhesReservar"
-    );
+    const btnReservar = modalDetalhesEl.querySelector("#btnDetalhesReservar");
 
-    // ==================================
-    // PREENCHER DADOS DO EQUIPAMENTO
-    // ==================================
+    nome.textContent = item.name || "Sem nome cadastrado";
 
-    nome.textContent =
-        item.name || "Sem nome cadastrado";
+    codigo.textContent = `Código: ${item.component_id ?? "—"}`;
 
-    codigo.textContent =
-        `Código: ${item.component_id ?? "—"}`;
+    descricao.textContent = item.description || "Sem descrição cadastrada";
 
-    descricao.textContent =
-        item.description || "Sem descrição cadastrada";
-
-    estoque.textContent =
-        formatarEstoque(item);
-
-    // ==================================
-    // CARREGAR FOTOGRAFIA
-    // ==================================
+    estoque.textContent = formatarEstoque(item);
 
     try {
 
-        carregarImagemEquipamento(
-            item,
-            modalDetalhesEl
-        );
+        carregarImagemEquipamento(item, modalDetalhesEl);
 
     } catch (erro) {
 
-        console.error(
-            "Erro ao carregar fotografia:",
-            erro
-        );
+        console.error("Erro ao carregar fotografia:", erro);
     }
 
-    // ==================================
-    // CONTROLAR BOTÃO DE RESERVA
-    // ==================================
+    // ======================================
+    // CONFIGURAR AÇÕES DO MODAL
+    // ======================================
 
-    btnReservar.disabled =
-        !(Number(item.quantity) > 0);
+    const acoes = acoesEquipamento(item);
 
-    // ==================================
-    // ABRIR O MESMO MODAL PREENCHIDO
-    // ==================================
+    btnReservar.disabled = !acoes.reservar && !acoes.entrar;
 
-    const modal = bootstrap.Modal.getOrCreateInstance(
-        modalDetalhesEl
+    btnReservar.dataset.modo = acoes.reservar
+        ? "reserva"
+        : "fila";
+
+    btnReservar.textContent = acoes.minhaFila
+
+        ? "Você está na fila"
+
+        : acoes.reservar
+
+            ? "Avançar para Reserva"
+
+            : acoes.entrar
+
+                ? "Entrar na fila"
+
+                : "Indisponível";
+
+    btnReservar.classList.toggle(
+
+        "btn-success",
+
+        acoes.reservar
     );
 
-    modal.show();
+    btnReservar.classList.toggle(
+
+        "btn-warning",
+
+        !acoes.reservar && acoes.entrar
+    );
+
+    btnReservar.classList.toggle(
+
+        "btn-secondary",
+
+        !acoes.reservar && !acoes.entrar
+    );
+
+    // Botão adicional para fila de espera
+
+    let btnFila = modalDetalhesEl.querySelector("#btnDetalhesFila");
+
+    if (!btnFila) {
+
+        btnFila = no(
+
+            "button",
+
+            "btn btn-warning fw-bold",
+
+            "Entrar na fila"
+        );
+
+        btnFila.id = "btnDetalhesFila";
+
+        btnFila.type = "button";
+
+        btnFila.addEventListener("click", () => {
+
+            avancarDosDetalhes("fila");
+        });
+
+        btnReservar.after(btnFila);
+    }
+
+    btnFila.classList.toggle(
+
+        "d-none",
+
+        !(acoes.reservar && acoes.entrar)
+    );
+
+    bootstrap.Modal.getOrCreateInstance(
+
+        modalDetalhesEl
+
+    ).show();
 }
 
 // ==========================================
-// 19. PREENCHER MODAL DE RESERVA
+// 22. CRIAR CAMPOS DA FILA NO MODAL
 // ==========================================
 
-function preencherModalReserva(item) {
+const campoDataDevolucao =
+    document.getElementById("dataDevolucao");
+
+const grupoDataDevolucao =
+
+    campoDataDevolucao.closest(".mb-3") ||
+
+    campoDataDevolucao.parentElement;
+
+const grupoDuracao = no(
+
+    "div",
+
+    "mb-3 d-none"
+);
+
+const labelDuracao = no(
+
+    "label",
+
+    "form-label fw-semibold text-secondary small",
+
+    "Período solicitado (dias)"
+);
+
+labelDuracao.htmlFor = "duracaoFila";
+
+const duracaoFila = no("input", "form-control");
+
+duracaoFila.id = "duracaoFila";
+
+duracaoFila.type = "number";
+
+duracaoFila.min = "1";
+
+duracaoFila.max = "7";
+
+duracaoFila.step = "1";
+
+duracaoFila.defaultValue = "1";
+
+duracaoFila.disabled = true;
+
+grupoDuracao.append(
+
+    labelDuracao,
+
+    duracaoFila,
+
+    no(
+
+        "div",
+
+        "form-text",
+
+        "De 1 a 7 dias, contados a partir da conversão em reserva."
+    )
+);
+
+grupoDataDevolucao.after(grupoDuracao);
+
+const ajudaFila = no(
+
+    "div",
+
+    "alert alert-warning small d-none",
+
+    "Sua solicitação respeitará a ordem de chegada. A reserva será criada quando houver estoque suficiente e dependerá de aprovação administrativa."
+);
+
+grupoDuracao.after(ajudaFila);
+
+// ==========================================
+// 23. PREENCHER MODAL DE SOLICITAÇÃO
+// ==========================================
+
+function preencherModalReserva(item, modo = "reserva") {
 
     equipamentoSelecionado = item;
+
+    modoSolicitacao = modo;
+
+    const naFila = modo === "fila";
 
     elementos.formReserva.reset();
 
@@ -1185,123 +1932,284 @@ function preencherModalReserva(item) {
 
     campoOutro.required = false;
 
-    // Data mínima no fuso horário local
-    const agora = new Date();
+    // ======================================
+    // CONFIGURAR DATAS
+    // ======================================
 
-    const localAgora = new Date(
+    const agora = Date.now();
 
-        agora.getTime() -
+    const formatarManaus = ms =>
 
-        agora.getTimezoneOffset() * 60000
+        new Date(ms - 4 * 3600000)
+            .toISOString()
+            .slice(0, 16);
+
+    campoDataDevolucao.min = formatarManaus(agora);
+
+    campoDataDevolucao.max = formatarManaus(
+
+        agora + 7 * 86400000
     );
 
-    document.getElementById(
-        "dataDevolucao"
-    ).min = localAgora.toISOString().slice(0, 16);
+    // ======================================
+    // ALTERNAR RESERVA E FILA
+    // ======================================
 
-    // Código alfanumérico
+    campoDataDevolucao.disabled = naFila;
+
+    campoDataDevolucao.required = !naFila;
+
+    grupoDataDevolucao.classList.toggle(
+
+        "d-none",
+
+        naFila
+    );
+
+    grupoDuracao.classList.toggle(
+
+        "d-none",
+
+        !naFila
+    );
+
+    duracaoFila.disabled = !naFila;
+
+    duracaoFila.required = naFila;
+
+    duracaoFila.value = "1";
+
+    ajudaFila.classList.toggle(
+
+        "d-none",
+
+        !naFila
+    );
+
+    // ======================================
+    // PREENCHER EQUIPAMENTO
+    // ======================================
+
     document.getElementById(
+
         "reservaEquipamentoId"
+
     ).value = item.component_id;
 
-    // Nome do equipamento
     document.getElementById(
+
         "reservaEquipamentoNome"
+
     ).textContent = item.name;
 
-    // Quantidade
-    const qtd = document.getElementById(
-        "reservaQuantidade"
-    );
+    const qtd = document.getElementById("reservaQuantidade");
 
     qtd.value = "1";
 
     qtd.max = String(
+
         Math.max(
+
             0,
-            Number(item.quantity)
+
+            Number(
+
+                naFila
+
+                    ? obterEstoqueTotal(item)
+
+                    : item.quantity
+            )
         )
     );
 
-    // Estoque disponível / total
     document.getElementById(
-        "textoEstoqueReserva"
-    ).textContent =
-        `Disponíveis: ${formatarEstoque(item)} unidade(s)`;
 
-    // Limpar mensagens
+        "textoEstoqueReserva"
+
+    ).textContent = naFila
+
+        ? `Estoque disponível/total: ${formatarEstoque(item)}. Informe a quantidade desejada.`
+
+        : `Disponíveis: ${formatarEstoque(item)} unidade(s)`;
+
+    // ======================================
+    // ALTERAR TÍTULO E BOTÃO
+    // ======================================
+
+    const titulo =
+
+        document.getElementById("modalReservaLabel") ||
+
+        document.querySelector("#modalReserva .modal-title");
+
+    if (titulo) {
+
+        titulo.textContent = naFila
+
+            ? "Entrar na fila de espera"
+
+            : "Solicitar Equipamento";
+    }
+
+    elementos.btnEnviarReserva.textContent = naFila
+
+        ? "Entrar na fila"
+
+        : "Enviar Solicitação";
+
+    elementos.btnEnviarReserva.classList.toggle(
+
+        "btn-primary",
+
+        !naFila
+    );
+
+    elementos.btnEnviarReserva.classList.toggle(
+
+        "btn-warning",
+
+        naFila
+    );
+
     elementos.erroReserva.classList.add("d-none");
 
     elementos.erroReserva.textContent = "";
 }
 
 // ==========================================
-// 20. ABRIR MODAL DE RESERVA
+// 24. ABRIR MODAL DE SOLICITAÇÃO
 // ==========================================
 
-function abrirReserva(item) {
+function abrirReserva(item, modo = "reserva") {
 
-    if (!(Number(item.quantity) > 0)) {
+    if (enviandoReserva) return;
+
+    const acoes = acoesEquipamento(item);
+
+    if (modo === "fila" ? !acoes.entrar : !acoes.reservar) {
 
         mostrarMensagem(
-            "Este equipamento não possui estoque disponível.",
+
+            acoes.minhaFila
+
+                ? "Você já está na fila deste equipamento."
+
+                : "Esta solicitação não está disponível no momento. Atualize os dados.",
+
             "warning"
         );
 
         return;
     }
 
-    preencherModalReserva(item);
+    preencherModalReserva(item, modo);
 
-    const modal = bootstrap.Modal.getOrCreateInstance(
+    bootstrap.Modal.getOrCreateInstance(
+
         document.getElementById("modalReserva")
-    );
 
-    modal.show();
+    ).show();
 }
 
 // ==========================================
-// 21. ATUALIZAR DADOS DO BACKEND
+// 25. ATUALIZAR DADOS DO BACKEND
 // ==========================================
 
 async function atualizarDados() {
 
-    const [componentes, minhasReservas] =
+    const versao = ++versaoAtualizacao;
 
-        await Promise.all([
+    atualizandoDados++;
+
+    try {
+
+        const [
+
+            componentes,
+
+            minhasReservas,
+
+            respostaFila
+
+        ] = await Promise.all([
 
             apiRequest(ROTA_COMPONENTES),
 
-            apiRequest(ROTA_RESERVAS)
+            apiRequest(ROTA_RESERVAS),
 
+            apiRequest(ROTA_FILA)
+
+                .then(dados => ({ dados }))
+
+                .catch(erro => ({ erro }))
         ]);
 
-    if (
+        if (respostaFila.erro?.status === 401) {
 
-        !Array.isArray(componentes) ||
+            throw respostaFila.erro;
+        }
 
-        !Array.isArray(minhasReservas)
+        if (
 
-    ) {
+            !Array.isArray(componentes) ||
 
-        throw new Error(
-            "Formato inesperado na resposta de equipamentos ou reservas."
-        );
+            !Array.isArray(minhasReservas)
+
+        ) {
+
+            throw new Error(
+
+                "Formato inesperado na resposta de equipamentos ou reservas."
+            );
+        }
+
+        if (versao !== versaoAtualizacao) return;
+
+        equipamentos = componentes;
+
+        reservas = minhasReservas;
+
+        filaCarregada = Array.isArray(respostaFila.dados);
+
+        filas = filaCarregada
+
+            ? respostaFila.dados
+
+            : [];
+
+        erroFila = filaCarregada
+
+            ? ""
+
+            : "Fila indisponível. Verifique a rota /fila/ e tente atualizar.";
+
+        if (respostaFila.erro) {
+
+            console.warn(
+
+                "Erro ao consultar fila:",
+
+                respostaFila.erro.status,
+
+                respostaFila.erro.message
+            );
+        }
+
+        renderizarEquipamentos();
+
+        renderizarReservas();
+
+        renderizarFila();
+
+    } finally {
+
+        atualizandoDados--;
     }
-
-    equipamentos = componentes;
-
-    reservas = minhasReservas;
-
-
-
-    renderizarEquipamentos();
-
-    renderizarReservas();
 }
 
 // ==========================================
-// 22. FILTRO DE BUSCA
+// 26. FILTRO DE BUSCA
 // ==========================================
 
 elementos.busca.addEventListener(
@@ -1312,7 +2220,7 @@ elementos.busca.addEventListener(
 );
 
 // ==========================================
-// 23. FILTROS DE EQUIPAMENTOS
+// 27. FILTROS DE EQUIPAMENTOS
 // ==========================================
 
 document.querySelectorAll(
@@ -1332,21 +2240,27 @@ document.querySelectorAll(
         ).forEach(b => {
 
             b.classList.remove(
+
                 "active",
+
                 "btn-primary"
             );
 
             b.classList.add(
+
                 "btn-outline-secondary"
             );
         });
 
         btn.classList.remove(
+
             "btn-outline-secondary"
         );
 
         btn.classList.add(
+
             "active",
+
             "btn-primary"
         );
 
@@ -1355,7 +2269,7 @@ document.querySelectorAll(
 });
 
 // ==========================================
-// 24. ENCERRAR SESSÃO
+// 28. ENCERRAR SESSÃO
 // ==========================================
 
 document.getElementById(
@@ -1370,378 +2284,533 @@ document.getElementById(
 });
 
 // ==========================================
-// 25. RESERVAR PELO MODAL DE DETALHES
+// 29. SOLICITAR PELO MODAL DE DETALHES
 // ==========================================
+
+function avancarDosDetalhes(modo) {
+
+    if (
+
+        !equipamentoSelecionado ||
+
+        !modalDetalhesEl ||
+
+        enviandoReserva
+
+    ) return;
+
+    const item = equipamentoSelecionado;
+
+    const acoes = acoesEquipamento(item);
+
+    if (modo === "fila" ? !acoes.entrar : !acoes.reservar) {
+
+        return;
+    }
+
+    modalDetalhesEl.addEventListener(
+
+        "hidden.bs.modal",
+
+        () => abrirReserva(item, modo),
+
+        { once: true }
+    );
+
+    bootstrap.Modal.getOrCreateInstance(
+
+        modalDetalhesEl
+
+    ).hide();
+}
 
 if (modalDetalhesEl) {
 
     const btnDetalhesReservar =
-        modalDetalhesEl.querySelector(
-            "#btnDetalhesReservar"
-        );
+
+        modalDetalhesEl.querySelector("#btnDetalhesReservar");
 
     btnDetalhesReservar.addEventListener("click", () => {
 
-        if (!equipamentoSelecionado) {
-            return;
-        }
+        avancarDosDetalhes(
 
-        const item = equipamentoSelecionado;
-
-        if (!(Number(item.quantity) > 0)) {
-            return;
-        }
-
-        // Aguardar fechamento do modal de detalhes
-        modalDetalhesEl.addEventListener(
-
-            "hidden.bs.modal",
-
-            () => abrirReserva(item),
-
-            { once: true }
+            btnDetalhesReservar.dataset.modo || "reserva"
         );
-
-        bootstrap.Modal.getOrCreateInstance(
-            modalDetalhesEl
-        ).hide();
     });
 }
 
 // ==========================================
-// 26. CAMPO DE JUSTIFICATIVA
+// 30. CAMPO DE JUSTIFICATIVA
 // ==========================================
 
-selectJustificativa.addEventListener(
+selectJustificativa.addEventListener("change", () => {
 
-    "change",
+    const outro = selectJustificativa.value === "outro";
 
-    () => {
+    campoOutro.classList.toggle(
 
-        const outro =
-            selectJustificativa.value === "outro";
+        "d-none",
 
-        campoOutro.classList.toggle(
-            "d-none",
-            !outro
-        );
+        !outro
+    );
 
-        campoOutro.required = outro;
+    campoOutro.required = outro;
 
-        if (!outro) {
+    if (!outro) {
 
-            campoOutro.value = "";
-        }
+        campoOutro.value = "";
     }
-);
+});
 
 // ==========================================
-// 27. ENVIAR RESERVA
+// 31. ENVIAR RESERVA OU FILA
 // ==========================================
 
-elementos.formReserva.addEventListener(
+elementos.formReserva.addEventListener("submit", async evento => {
 
-    "submit",
+    evento.preventDefault();
 
-    async evento => {
+    if (enviandoReserva) return;
 
-        evento.preventDefault();
+    const item = equipamentoSelecionado;
 
-        if (enviandoReserva) {
-            return;
-        }
+    const naFila = modoSolicitacao === "fila";
 
-        if (!equipamentoSelecionado) {
+    const erroFormulario = texto =>
 
-            tratarErro(
+        tratarErro(new Error(texto), "reserva");
 
-                new Error(
-                    "Nenhum equipamento selecionado."
-                ),
+    if (!item) {
 
-                "reserva"
-            );
+        return erroFormulario(
 
-            return;
-        }
-
-        // ==================================
-        // VALIDAR QUANTIDADE
-        // ==================================
-
-        const quantidade = Number(
-
-            document.getElementById(
-                "reservaQuantidade"
-            ).value
+            "Nenhum equipamento selecionado."
         );
+    }
+
+    // ======================================
+    // VALIDAR QUANTIDADE
+    // ======================================
+
+    const quantidade = Number(
+
+        document.getElementById("reservaQuantidade").value
+    );
+
+    const maximo = Number(
+
+        naFila
+
+            ? obterEstoqueTotal(item)
+
+            : item.quantity
+    );
+
+    if (
+
+        !Number.isInteger(quantidade) ||
+
+        quantidade < 1 ||
+
+        !Number.isFinite(maximo) ||
+
+        quantidade > maximo
+
+    ) {
+
+        return erroFormulario(
+
+            naFila
+
+                ? "Informe uma quantidade válida dentro do estoque total."
+
+                : "Informe uma quantidade válida dentro do estoque disponível."
+        );
+    }
+
+    // ======================================
+    // VALIDAR PRAZO
+    // ======================================
+
+    let dadosPrazo;
+
+    if (naFila) {
+
+        const dias = Number(duracaoFila.value);
 
         if (
 
-            !Number.isInteger(quantidade) ||
+            !Number.isInteger(dias) ||
 
-            quantidade < 1 ||
+            dias < 1 ||
 
-            quantidade >
-                Number(equipamentoSelecionado.quantity)
+            dias > 7
 
         ) {
 
-            tratarErro(
+            return erroFormulario(
 
-                new Error(
-                    "Informe uma quantidade válida dentro do estoque disponível."
-                ),
-
-                "reserva"
+                "Informe um período entre 1 e 7 dias."
             );
-
-            return;
         }
 
-        // ==================================
-        // VALIDAR DATA DE DEVOLUÇÃO
-        // ==================================
+        dadosPrazo = {
 
-        const valorData = document.getElementById(
-            "dataDevolucao"
-        ).value;
+            duration_days: dias
+        };
+
+    } else {
+
+        const valorData = campoDataDevolucao.value;
 
         const dataPrevista = new Date(`${valorData}-04:00`);
+
+        const agora = Date.now();
 
         if (
 
             !valorData ||
 
-            Number.isNaN(
-                dataPrevista.getTime()
-            ) ||
+            Number.isNaN(dataPrevista.getTime()) ||
 
-            dataPrevista <= new Date()
+            dataPrevista.getTime() <= agora
 
         ) {
 
-            tratarErro(
+            return erroFormulario(
 
-                new Error(
-                    "Informe uma data futura válida para a devolução."
-                ),
-
-                "reserva"
+                "Informe uma data futura válida para a devolução."
             );
-
-            return;
         }
 
-        // ==================================
-        // VALIDAR JUSTIFICATIVA
-        // ==================================
+        if (dataPrevista.getTime() > agora + 7 * 86400000) {
 
-        const justificativa =
-            selectJustificativa.value;
+            return erroFormulario(
 
-        const motivoOutro =
-            campoOutro.value.trim();
-
-        const observacoes = document.getElementById(
-            "observacoes"
-        ).value.trim();
-
-        if (!justificativa) {
-
-            tratarErro(
-
-                new Error(
-                    "Selecione uma justificativa de uso."
-                ),
-
-                "reserva"
+                "O prazo máximo de empréstimo é de 7 dias."
             );
-
-            return;
         }
 
-        if (
+        dadosPrazo = {
 
-            justificativa === "outro" &&
-
-            !motivoOutro
-
-        ) {
-
-            tratarErro(
-
-                new Error(
-                    "Especifique o motivo da reserva."
-                ),
-
-                "reserva"
-            );
-
-            return;
-        }
-
-        // ==================================
-        // MONTAR OBSERVAÇÕES
-        // ==================================
-
-        const obsFinal = justificativa === "outro"
-
-            ? [
-
-                `Motivo: ${motivoOutro}`,
-
-                observacoes
-
-            ].filter(Boolean).join("\n")
-
-            : observacoes;
-
-        // ==================================
-        // MONTAR OBJETO DA RESERVA
-        // ==================================
-
-        const dadosReserva = {
-
-            component_id: String(
-                equipamentoSelecionado.component_id
-            ),
-
-            quantity: quantidade,
-
-            expected_return_date:
-                `${valorData}-04:00`,
-
-            justificativa: justificativa,
-
-            obs: obsFinal || null
+            expected_return_date: `${valorData}-04:00`
         };
+    }
 
+    // ======================================
+    // VALIDAR JUSTIFICATIVA
+    // ======================================
+
+    const justificativa = selectJustificativa.value;
+
+    const motivoOutro = campoOutro.value.trim();
+
+    const observacoes = document.getElementById(
+
+        "observacoes"
+
+    ).value.trim();
+
+    if (!justificativa) {
+
+        return erroFormulario(
+
+            "Selecione uma justificativa de uso."
+        );
+    }
+
+    if (justificativa === "outro" && !motivoOutro) {
+
+        return erroFormulario(
+
+            "Especifique o motivo da solicitação."
+        );
+    }
+
+    // ======================================
+    // MONTAR OBSERVAÇÕES
+    // ======================================
+
+    const obsFinal = justificativa === "outro"
+
+        ? [
+
+            `Motivo: ${motivoOutro}`,
+
+            observacoes
+
+        ].filter(Boolean).join("\n")
+
+        : observacoes;
+
+    if (obsFinal.length > 255) {
+
+        return erroFormulario(
+
+            "O motivo e as observações juntos devem conter até 255 caracteres."
+        );
+    }
+
+    // ======================================
+    // MONTAR DADOS DA REQUISIÇÃO
+    // ======================================
+
+    // Reserva normal utiliza "Obs".
+    // Fila de espera utiliza "obs".
+
+    const dados = {
+
+        component_id: String(item.component_id),
+
+        quantity: quantidade,
+
+        justificativa,
+
+        ...dadosPrazo,
+
+        ...(
+
+            naFila
+
+                ? { obs: obsFinal || null }
+
+                : { Obs: obsFinal || null }
+        )
+    };
+
+    // ======================================
+    // BLOQUEAR ENVIOS SIMULTÂNEOS
+    // ======================================
+
+    enviandoReserva = true;
+
+    elementos.btnEnviarReserva.disabled = true;
+
+    elementos.btnEnviarReserva.textContent = "ENVIANDO...";
+
+    elementos.erroReserva.classList.add("d-none");
+
+    elementos.erroReserva.textContent = "";
+
+    try {
 
         // ==================================
-        // BLOQUEAR ENVIO DUPLICADO
+        // ENVIAR PARA O FASTAPI
         // ==================================
 
-        enviandoReserva = true;
+        const resposta = await apiRequest(
 
-        elementos.btnEnviarReserva.disabled = true;
+            naFila
 
-        elementos.btnEnviarReserva.textContent =
-            "ENVIANDO...";
+                ? ROTA_FILA
 
-        elementos.erroReserva.classList.add("d-none");
+                : ROTA_RESERVAS,
 
-        elementos.erroReserva.textContent = "";
+            {
+
+                method: "POST",
+
+                body: JSON.stringify(dados)
+            }
+        );
+
+        versaoAtualizacao++;
+
+        // ==================================
+        // ATUALIZIZAR LISTAS LOCAIS
+        // ==================================
+
+        if (naFila) {
+
+            filas = [
+
+                resposta,
+
+                ...filas.filter(
+
+                    fila => fila.id !== resposta.id
+                )
+            ];
+
+            renderizarFila();
+
+            renderizarEquipamentos();
+
+        } else {
+
+            reservas = [
+
+                resposta,
+
+                ...reservas.filter(
+
+                    reserva => reserva.id !== resposta.id
+                )
+            ];
+
+            renderizarReservas();
+        }
+
+        // ==================================
+        // LIMPAR FORMULÁRIO
+        // ==================================
+
+        elementos.formReserva.reset();
+
+        campoOutro.classList.add("d-none");
+
+        campoOutro.required = false;
+
+        // ==================================
+        // FECHAR MODAL
+        // ==================================
+
+        bootstrap.Modal.getOrCreateInstance(
+
+            document.getElementById("modalReserva")
+
+        ).hide();
+
+        equipamentoSelecionado = null;
+
+        // ==================================
+        // MENSAGEM DE SUCESSO
+        // ==================================
+
+        mostrarMensagem(
+
+            naFila
+
+                ? `Entrada na fila registrada!${
+                    resposta.posicao != null
+
+                        ? ` Posição: ${resposta.posicao}º.`
+
+                        : ""
+                } Acompanhe em Minha fila de espera.`
+
+                : `Solicitação enviada! Reserva #${resposta.id}. Confira o status em Reservas Ativas.`,
+
+            "success"
+        );
+
+        // ==================================
+        // RECARREGAR DADOS DO BACKEND
+        // ==================================
 
         try {
 
-            // ==================================
-            // ENVIAR PARA O FASTAPI
-            // ==================================
+            await atualizarDados();
 
-            const reserva = await apiRequest(
+        } catch (erro) {
 
-                ROTA_RESERVAS,
+            if (erro.status === 401) {
 
-                {
+                tratarErro(erro);
 
-                    method: "POST",
-
-                    body: JSON.stringify(dadosReserva)
-                }
-            );
-
-            console.log(
-                "Reserva criada:",
-                reserva
-            );
-
-            // ==================================
-            // LIMPAR FORMULÁRIO
-            // ==================================
-
-            elementos.formReserva.reset();
-
-            campoOutro.classList.add("d-none");
-
-            campoOutro.required = false;
-
-            // ==================================
-            // FECHAR MODAL
-            // ==================================
-
-            bootstrap.Modal.getOrCreateInstance(
-
-                document.getElementById("modalReserva")
-
-            ).hide();
-
-            equipamentoSelecionado = null;
-
-            // ==================================
-            // MENSAGEM DE SUCESSO
-            // ==================================
-
-            mostrarMensagem(
-
-                `Solicitação enviada! Reserva #${
-                    reserva?.id ?? "criada"
-                }. Confira o status em Minhas Reservas.`,
-
-                "success"
-            );
-
-            // ==================================
-            // ATUALIZAR LISTAS
-            // ==================================
-
-            try {
-
-                await atualizarDados();
-
-            } catch (erro) {
-
-                console.error(
-                    "Erro ao atualizar listas:",
-                    erro
-                );
+            } else {
 
                 mostrarMensagem(
 
-                    "Reserva enviada, mas não foi possível atualizar as listas.",
+                    "Solicitação enviada, mas não foi possível atualizar as listas.",
 
                     "warning"
                 );
             }
+        }
 
-        } catch (erro) {
+    } catch (erro) {
 
-            tratarErro(
-                erro,
-                "reserva"
+        tratarErro(erro, "reserva");
+
+        const texto = normalizar(erro.message);
+
+        // Se o estoque mudar ou existir uma fila,
+        // oferecer entrada na fila de espera.
+
+        if (
+
+            erro.status === 409 &&
+
+            !naFila &&
+
+            filaCarregada &&
+
+            (
+
+                texto.includes("fila de espera") ||
+
+                texto.includes("estoque insuficiente") ||
+
+                texto.includes("maior do que em estoque")
+            )
+
+        ) {
+
+            const btnFila = no(
+
+                "button",
+
+                "btn btn-warning btn-sm d-block mt-2",
+
+                "Entrar na fila de espera"
             );
 
-        } finally {
+            btnFila.type = "button";
 
-            enviandoReserva = false;
+            btnFila.addEventListener("click", () => {
 
-            elementos.btnEnviarReserva.disabled = false;
+                preencherModalReserva(item, "fila");
 
-            elementos.btnEnviarReserva.textContent =
-                "Enviar Solicitação";
+                document.getElementById(
+
+                    "reservaQuantidade"
+
+                ).value = String(quantidade);
+
+                selectJustificativa.value = justificativa;
+
+                selectJustificativa.dispatchEvent(
+
+                    new Event("change")
+                );
+
+                campoOutro.value = motivoOutro;
+
+                document.getElementById(
+
+                    "observacoes"
+
+                ).value = observacoes;
+
+            }, { once: true });
+
+            elementos.erroReserva.append(btnFila);
         }
+
+    } finally {
+
+        enviandoReserva = false;
+
+        elementos.btnEnviarReserva.disabled = false;
+
+        elementos.btnEnviarReserva.textContent =
+
+            modoSolicitacao === "fila"
+
+                ? "Entrar na fila"
+
+                : "Enviar Solicitação";
     }
-);
+});
 
 // ==========================================
-// 28. INICIALIZAÇÃO DO PAINEL
+// 32. INICIALIZAÇÃO DO PAINEL
 // ==========================================
 
 async function iniciar() {
 
-    const token = sessionStorage.getItem(
-        "access_token"
-    );
+    const token = sessionStorage.getItem("access_token");
 
     if (!token) {
 
@@ -1752,25 +2821,25 @@ async function iniciar() {
 
     try {
 
-        // Consultar usuário autenticado
-        const usuario = await apiRequest(
-            ROTA_USUARIO
-        );
+        // ==================================
+        // CONSULTAR USUÁRIO AUTENTICADO
+        // ==================================
 
+        const usuario = await apiRequest(ROTA_USUARIO);
 
-        // Verificar usuário ativo
         if (!usuario?.is_active) {
 
-            sessionStorage.removeItem(
-                "access_token"
-            );
+            sessionStorage.removeItem("access_token");
 
             window.location.replace(LOGIN_URL);
 
             return;
         }
 
-        // Identificar perfil
+        // ==================================
+        // IDENTIFICAR PERFIL
+        // ==================================
+
         const perfis = {
 
             user: "Aluno",
@@ -1786,8 +2855,54 @@ async function iniciar() {
                 perfis[usuario.role] || usuario.role
             }`;
 
-        // Carregar equipamentos e reservas
+        // ==================================
+        // CARREGAR EQUIPAMENTOS E FILAS
+        // ==================================
+
         await atualizarDados();
+
+        // ==================================
+        // ATUALIZAÇÃO AUTOMÁTICA
+        // ==================================
+
+        window.setInterval(async () => {
+
+            if (
+
+                document.hidden ||
+
+                atualizandoDados ||
+
+                enviandoReserva ||
+
+                cancelamentosEmAndamento.size ||
+
+                document.querySelector(".modal.show")
+
+            ) return;
+
+            try {
+
+                await atualizarDados();
+
+            } catch (erro) {
+
+                if (erro.status === 401) {
+
+                    tratarErro(erro);
+
+                } else {
+
+                    console.warn(
+
+                        "Não foi possível atualizar automaticamente o painel.",
+
+                        erro.message
+                    );
+                }
+            }
+
+        }, INTERVALO_ATUALIZACAO);
 
     } catch (erro) {
 
@@ -1796,7 +2911,7 @@ async function iniciar() {
 }
 
 // ==========================================
-// 29. EXECUTAR PAINEL
+// 33. EXECUTAR PAINEL
 // ==========================================
 
 iniciar();

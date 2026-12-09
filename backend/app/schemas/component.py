@@ -33,6 +33,7 @@ class ComponentAvailableResponse(BaseModel):
     state: str | None = None
     obs: str | None = None
     image_url: str | None = None
+    fila_total: int = 0
     
     model_config = ConfigDict(from_attributes=True)
 
