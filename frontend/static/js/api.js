@@ -1,4 +1,4 @@
-export const API_URL =  `http://${window.location.hostname}:8000`;
+export const API_URL = `${window.location.origin}/api`;
 
 export async function apiRequest(endpoint, options = {}) {
 

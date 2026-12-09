@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from enum import Enum
 
 from sqlalchemy import Integer, DateTime, ForeignKey, String
@@ -14,6 +15,7 @@ class ReservationStatus(str, Enum):
     RETURNED = "devolvido"
     BLOCKED= "bloqueado"
     REFUSED= "recusado"
+    RETURNED_LATE = "devolvido_atrasado"
     
 
 
@@ -42,7 +44,7 @@ class Reservation(Base):
 
     loan_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None),
         nullable=False
     )
 
@@ -112,6 +114,18 @@ class Reservation(Base):
     component = relationship(
         "Component",
         back_populates="reservations"
+    )
+
+    aviso_devolucao_enviado_em: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+        default=None
+    )
+
+    aviso_atraso_enviado_em: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+        default=None
     )
 
     @property

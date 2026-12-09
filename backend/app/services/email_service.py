@@ -191,3 +191,106 @@ def recuperar_senha(
            assunto=assunto,
            mensagem=mensagem
        )
+
+
+
+def notificar_devolucao_proxima(reserva: Reservation) -> bool:
+
+    assunto = (
+        f"Lembrete de devolução - Reserva #{reserva.id} - "
+        "Almoxarifado UFAM"
+    )
+
+    prazo = reserva.expected_return_date.strftime(
+        "%d/%m/%Y às %H:%M"
+    )
+
+    mensagem = f"""
+Olá, {reserva.user_name}!
+
+Informamos que o prazo de devolução do equipamento
+emprestado termina nas próximas 24 horas.
+
+DADOS DO EMPRÉSTIMO
+
+Número da reserva: {reserva.id}
+Equipamento: {reserva.component_name}
+Código: {reserva.component_code}
+Quantidade: {reserva.quantity}
+Devolução prevista: {prazo}
+Status: Emprestado
+
+Solicitamos que realize a devolução do equipamento
+dentro do prazo estabelecido, evitando pendências
+e restrições para novas reservas.
+
+Em caso de dúvidas, entre em contato com a
+administração do almoxarifado.
+
+Atenciosamente,
+
+Almoxarifado do Laboratório de Energia e Controle
+Universidade Federal do Amazonas - UFAM
+
+Esta é uma mensagem automática.
+"""
+
+    return enviar_email(
+        destinatario=reserva.user_email,
+        assunto=assunto,
+        mensagem=mensagem
+    )
+
+
+def notificar_devolucao_atrasada(reserva: Reservation) -> bool:
+
+    assunto = (
+        f"Devolução em atraso - Reserva #{reserva.id} - "
+        "Almoxarifado UFAM"
+    )
+
+    prazo = reserva.expected_return_date.strftime(
+        "%d/%m/%Y às %H:%M"
+    )
+
+    mensagem = f"""
+Olá, {reserva.user_name}!
+
+Identificamos que o prazo de devolução do equipamento
+emprestado foi ultrapassado.
+
+DADOS DO EMPRÉSTIMO
+
+Número da reserva: {reserva.id}
+Equipamento: {reserva.component_name}
+Código: {reserva.component_code}
+Quantidade: {reserva.quantity}
+Prazo de devolução: {prazo}
+Status: Atrasado
+
+Solicitamos que realize a devolução do equipamento
+o mais breve possível.
+
+Enquanto houver empréstimos em atraso, novas
+solicitações de reserva não serão permitidas.
+
+Após a regularização de todas as pendências,
+novas reservas poderão ser solicitadas, desde que
+seu usuário esteja autorizado.
+
+Em caso de dúvidas, entre em contato com a
+administração do almoxarifado.
+
+Atenciosamente,
+
+Almoxarifado do Laboratório de Energia e Controle
+Universidade Federal do Amazonas - UFAM
+
+Esta é uma mensagem automática.
+"""
+
+    return enviar_email(
+        destinatario=reserva.user_email,
+        assunto=assunto,
+        mensagem=mensagem
+    )   

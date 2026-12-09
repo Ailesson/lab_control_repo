@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from sqlalchemy import String, Boolean, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -41,14 +42,14 @@ class Component(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None),
         nullable=False
     )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None),
+        onupdate=lambda: datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None),
         nullable=False
     )
 

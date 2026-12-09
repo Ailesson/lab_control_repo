@@ -211,17 +211,14 @@ function converterData(valor) {
         return null;
     }
 
-    let texto = String(valor);
-
-    // Considerar UTC quando o backend retornar
-    // uma data sem informação de fuso horário.
+    let texto = String(valor).trim();
 
     if (
         /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(texto) &&
         !/(Z|[+-]\d{2}:?\d{2})$/i.test(texto)
     ) {
 
-        texto = texto.replace(" ", "T") + "Z";
+        texto = texto.replace(" ", "T") + "-04:00";
     }
 
     const data = new Date(texto);
