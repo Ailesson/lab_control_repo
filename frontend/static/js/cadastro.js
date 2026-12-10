@@ -6,7 +6,7 @@ const mensagem = document.getElementById("mensagem-cadastro");
 
 // Altere para true somente DEPOIS de adicionar `vinculo` ao UserCreate,
 // ao modelo SQLAlchemy, ao service de cadastro e à migração Alembic.
-const ENVIAR_VINCULO = false;
+const ENVIAR_VINCULO = true;
 
 if (!form || !mensagem) {
   console.error("Cadastro: faltam form-cadastro ou mensagem-cadastro no HTML.");

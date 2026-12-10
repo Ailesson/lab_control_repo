@@ -8,7 +8,7 @@ from app.core.security import hash_password, verify_password
 from app.models import User, Status, PasswordReset
 from app.repositories import user_repository, password_reset_repository
 from app.schemas import UserCreate, UserUpdate, UserRoleUpdate, RedefinirSenha
-from app.services import email_service
+from app.services import email_service, student_service
 from app.core import gerar_token_recuperacao, gerar_hash_token, settings
 
 
@@ -16,6 +16,7 @@ def create_user(
     db: Session,
     user_data: UserCreate
 ):
+    student = student_service.validar_aluno(db, user_data.cpf,user_data.email)
     existing_user = user_repository.get_by_email(
         db,
         user_data.email
@@ -33,7 +34,8 @@ def create_user(
         password_hash=hash_password(user_data.password),
         cpf=user_data.cpf,
         matricula = user_data.matricula,
-        telefone=user_data.telefone
+        telefone=user_data.telefone,
+        vinculo = user_data.vinculo
     )
 
     return user_repository.create(db, user)

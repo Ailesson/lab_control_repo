@@ -1,60 +1,212 @@
 import { apiRequest } from "./api.js";
 
 const PAGINAS = {
-  admin: "./painel-admin.html",
-  control: "./painel.html", // provisório: definir permissões e painel desse perfil
-  user: "./painel.html"
+    admin: "./painel_admin.html",
+    control: "./painel_estagiario.html",
+    user: "./painel.html"
 };
+
+
+const ROTA_LOGIN = "/auth/login/cpf";
+const ROTA_USUARIO = "/user/me";
+
 
 const form = document.getElementById("form-login");
 const btnEntrar = document.getElementById("btn-entrar");
 const erroLogin = document.getElementById("erro-login");
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  erroLogin.textContent = "";
-  erroLogin.classList.add("d-none");
+const cpfInput = document.getElementById("identificador");
+const senhaInput = document.getElementById("senha");
 
-  const identificador = document.getElementById("identificador").value.trim();
-  const password = document.getElementById("senha").value;
-  const loginPorEmail = identificador.includes("@");
 
-  // /auth/login/matricula é uma ROTA FUTURA; não consta no OpenAPI atual.
-  const endpoint = loginPorEmail ? "/auth/login/json" : "/auth/login/matricula";
-  const body = loginPorEmail
-    ? { email: identificador, password }
-    : { matricula: identificador, password };
+cpfInput.addEventListener("input", () => {
 
-  btnEntrar.disabled = true;
-  btnEntrar.textContent = "ENTRANDO...";
-  sessionStorage.removeItem("access_token");
+    let cpf = cpfInput.value
+        .replace(/\D/g, "")
+        .slice(0, 11);
 
-  try {
-    const token = await apiRequest(endpoint, {
-      method: "POST",
-      body: JSON.stringify(body)
-    });
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
 
-    if (!token?.access_token) throw new Error("A API não retornou um token de acesso.");
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
 
-    sessionStorage.setItem("access_token", token.access_token);
+    cpf = cpf.replace(
+        /(\d{3})(\d{1,2})$/,
+        "$1-$2"
+    );
 
-    const usuario = await apiRequest("/user/me");
-    if (!usuario?.is_active) throw new Error("Usuário inativo. Contate o administrador.");
+    cpfInput.value = cpf;
+});
 
-    const proximaPagina = PAGINAS[usuario.role];
-    if (!proximaPagina) throw new Error(`Perfil não configurado: ${usuario.role}`);
 
-    window.location.assign(proximaPagina);
-  } catch (error) {
-    sessionStorage.removeItem("access_token");
-    erroLogin.textContent = !loginPorEmail && error.status === 404
-      ? "Login por matrícula ainda não está disponível no backend. Use seu e-mail por enquanto."
-      : error.status === 401
-        ? "Credenciais inválidas. Confira seu usuário e senha."
-        : error.message;
+function mostrarErro(mensagem) {
+
+    erroLogin.textContent = mensagem;
+
     erroLogin.classList.remove("d-none");
-    btnEntrar.disabled = false;
-    btnEntrar.textContent = "ENTRAR";
-  }
+}
+
+// ==========================================
+// REALIZAR LOGIN
+// ==========================================
+
+form.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    erroLogin.textContent = "";
+
+    erroLogin.classList.add("d-none");
+
+    // Remover a máscara do CPF
+
+    const cpf = cpfInput.value.replace(/\D/g, "");
+
+    const password = senhaInput.value;
+
+    // ======================================
+    // VALIDAR CAMPOS
+    // ======================================
+
+    if (cpf.length !== 11) {
+
+        mostrarErro("Informe um CPF válido.");
+
+        return;
+    }
+
+    if (!password) {
+
+        mostrarErro("Informe sua senha.");
+
+        return;
+    }
+
+    // ======================================
+    // DADOS DA REQUISIÇÃO
+    // ======================================
+
+    const body = {
+        cpf: cpf,
+        password: password
+    };
+
+    btnEntrar.disabled = true;
+
+    btnEntrar.textContent = "ENTRANDO...";
+
+    sessionStorage.removeItem("access_token");
+
+    try {
+
+        // ==================================
+        // AUTENTICAR USUÁRIO
+        // ==================================
+
+        const token = await apiRequest(
+
+            ROTA_LOGIN,
+
+            {
+                method: "POST",
+
+                body: JSON.stringify(body)
+            }
+        );
+
+        if (!token?.access_token) {
+
+            throw new Error(
+                "A API não retornou um token de acesso."
+            );
+        }
+
+        // ==================================
+        // ARMAZENAR TOKEN JWT
+        // ==================================
+
+        sessionStorage.setItem(
+            "access_token",
+            token.access_token
+        );
+
+        // ==================================
+        // CONSULTAR USUÁRIO
+        // ==================================
+
+        const usuario = await apiRequest(
+            ROTA_USUARIO
+        );
+
+        if (!usuario?.is_active) {
+
+            throw new Error(
+                "Usuário inativo. Contate o administrador."
+            );
+        }
+
+        // ==================================
+        // VERIFICAR PERFIL
+        // ==================================
+
+        const role = String(
+            usuario.role ?? ""
+        ).trim().toLowerCase();
+
+        const proximaPagina = PAGINAS[role];
+
+        if (!proximaPagina) {
+
+            throw new Error(
+                `Perfil não configurado: ${role}`
+            );
+        }
+
+        // ==================================
+        // REDIRECIONAR USUÁRIO
+        // ==================================
+
+        window.location.replace(proximaPagina);
+
+    } catch (error) {
+
+        sessionStorage.removeItem("access_token");
+
+        console.error("Erro durante o login:", error);
+
+        if (error.status === 401) {
+
+            mostrarErro(
+                "CPF ou senha incorretos."
+            );
+
+        } else if (error.status === 403) {
+
+            mostrarErro(
+                "Sua conta está inativa ou não possui acesso."
+            );
+
+        } else if (error.status === 429) {
+
+            mostrarErro(
+                "Muitas tentativas de acesso. Tente novamente mais tarde."
+            );
+
+        } else {
+
+            mostrarErro(
+                error.message ||
+                "Não foi possível realizar o login."
+            );
+        }
+
+        btnEntrar.disabled = false;
+
+        btnEntrar.textContent = "ENTRAR";
+    }
 });

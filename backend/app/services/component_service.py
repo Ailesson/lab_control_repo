@@ -1,7 +1,8 @@
 from fastapi import HTTPException, status, UploadFile, File
 from app.services.image_service import salvar_imagem
 from sqlalchemy.orm import Session
-
+from sqlalchemy import select, func
+from app.repositories import waiting_list_repository
 
 from app.models import Component, User, Reservation, ReservationStatus
 from app.schemas import ComponentCreate, ComponentAvailableResponse
@@ -66,22 +67,48 @@ def quantity_component_available(
     db: Session,
     component_id: str
 ):
-    component =  component_repository.get_by_id(db, component_id)
+
+    component = component_repository.get_by_id(
+        db,
+        component_id
+    )
+
     if component is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Componente não encontrado"
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Componente não encontrado."
+        )
+
+    status_ocupados = [
+
+        ReservationStatus.RESERVED.value,
+
+        ReservationStatus.CONFIRMED.value,
+
+        ReservationStatus.BORROWED.value,
+
+        ReservationStatus.LATE.value,
+
+        ReservationStatus.BLOCKED.value
+    ]
+
+    quantidade_ocupada = db.scalar(
+
+        select(
+            func.coalesce(
+                func.sum(Reservation.quantity),
+                0
             )
-    
-    reservas = component.reservations
+        ).where(
 
-    quantity = 0
+            Reservation.component_id == component.id,
 
-    for reserva in reservas:
-        if reserva.status != ReservationStatus.RETURNED.value and reserva.status != ReservationStatus.RETURNED_LATE.value and reserva.status != ReservationStatus.REFUSED.value: 
-            quantity += reserva.quantity
+            Reservation.status.in_(status_ocupados)
+        )
+    )
 
-    return component.quantity-quantity
+    return component.quantity - quantidade_ocupada
 
 def update_quantity(
     db: Session,
@@ -104,13 +131,15 @@ def get_all_available(
     components_available = []
 
     for component in components:
+        fila = waiting_list_repository.get_waiting_by_component(db,component.id)
         component_available=ComponentAvailableResponse(
             component_id=component.component_id,
             name = component.name,
             description=component.description,
             quantity=quantity_component_available(db, component.component_id),
             quantity_total= component.quantity,
-            image_url = component.image_url
+            image_url = component.image_url,
+            fila_total=len(fila)
         )
         components_available.append(component_available)
 

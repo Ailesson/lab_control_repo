@@ -22,7 +22,7 @@ def login(
 ):
     return auth_service.login(
         db,
-        email=form_data.username,
+        cpf=form_data.username,
         password=form_data.password
     )
 
@@ -38,6 +38,6 @@ def login_json(
 ):
     return auth_service.login(
         db,
-        email=credentials.email,
+        cpf=credentials.cpf,
         password=credentials.password
     )

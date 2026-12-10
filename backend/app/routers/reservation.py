@@ -54,7 +54,7 @@ def get_reservetions_user(
 @router.get("/solicitacao", response_model=List[ReservationResponse], status_code=status.HTTP_200_OK)
 def get_reservetions_solicitacao(
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
     return reservation_service.get_reservations_solicitacao(db)
 

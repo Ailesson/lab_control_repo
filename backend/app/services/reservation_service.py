@@ -1,5 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
+from sqlalchemy import text
 
 from app.services.image_service import salvar_imagem
 from fastapi import HTTPException, status, UploadFile, File
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Reservation, User, ReservationStatus, Status
 from app.schemas import ReservationCreate, ReservationResponse
-from app.repositories import reservation_repository, component_repository, user_repository
+from app.repositories import reservation_repository, component_repository, user_repository, waiting_list_repository
 from app.services import component_service, email_service
 
 
@@ -55,55 +56,181 @@ def create_reservation(
     reservation_data: ReservationCreate,
     current_user: User
 ):
-    autorizado = autorizar(db, current_user)
 
-    agora = datetime.now(
-        ZoneInfo("America/Manaus")
-    ).replace(tzinfo=None)
+    user_id = current_user.id
 
-    maximo = agora + timedelta(days=7)
+    db.rollback()
 
-    data_devolucao = reservation_data.expected_return_date
+    try:
 
-    if data_devolucao.tzinfo is not None:
-        data_devolucao = data_devolucao.astimezone(
+        db.execute(text("BEGIN IMMEDIATE"))
+
+        user = user_repository.get_by_id(
+            db,
+            user_id
+        )
+
+        if user is None or not user.is_active:
+
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Usuário inativo."
+            )
+
+        autorizar(db, user)
+
+        agora = datetime.now(
             ZoneInfo("America/Manaus")
         ).replace(tzinfo=None)
 
-    if data_devolucao <= agora:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A data de devolução deve ser futura."
+        maximo = agora + timedelta(days=7)
+
+        data_devolucao = (
+            reservation_data.expected_return_date
         )
 
-    if data_devolucao > maximo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="O prazo máximo de empréstimo é de 7 dias."
+        # ==================================
+        # PADRONIZAR FUSO HORÁRIO
+        # ==================================
+
+        if data_devolucao.tzinfo is not None:
+
+            data_devolucao = (
+                data_devolucao.astimezone(
+                    ZoneInfo("America/Manaus")
+                ).replace(tzinfo=None)
+            )
+
+        # ==================================
+        # VALIDAR DATA
+        # ==================================
+
+        if data_devolucao <= agora:
+
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A data de devolução deve ser futura."
+            )
+
+        if data_devolucao > maximo:
+
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="O prazo máximo de empréstimo é de 7 dias."
+            )
+
+        # ==================================
+        # BUSCAR COMPONENTE
+        # ==================================
+
+        component = component_repository.get_by_id(
+
+            db,
+
+            reservation_data.component_id
         )
-    quantity = component_service.quantity_component_available(db, reservation_data.component_id)
 
-    if quantity < reservation_data.quantity:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Quantidade solicitada maior do que em estoque!"
-        ) 
+        if component is None:
 
-    component = component_repository.get_by_id(db, reservation_data.component_id)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Componente não encontrado."
+            )
 
-    loan_date = datetime.now(ZoneInfo("America/Manaus")).replace(tzinfo=None)
+        if not component.is_active:
 
-    reservation = Reservation(
-        user_id = current_user.id,
-        component_id = component.id,
-        quantity= reservation_data.quantity,
-        loan_date = loan_date,
-        expected_return_date = data_devolucao,
-        justificativa = reservation_data.justificativa,
-        Obs = reservation_data.Obs
-    )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Componente inativo."
+            )
 
-    return reservation_repository.create(db, reservation)
+        if (
+            reservation_data.quantity <= 0
+            or reservation_data.quantity > component.quantity
+        ):
+
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quantidade solicitada inválida."
+            )
+
+        # ==================================
+        # VERIFICAR FILA DE ESPERA
+        # ==================================
+
+        fila = (
+            waiting_list_repository.get_waiting_by_component(
+                db,
+                component.id
+            )
+        )
+
+        if fila:
+
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Este equipamento possui uma fila de espera. "
+                    "Entre na fila para solicitar uma reserva."
+                )
+            )
+
+        # ==================================
+        # VERIFICAR DISPONIBILIDADE
+        # ==================================
+
+        quantity = (
+            component_service.quantity_component_available(
+                db,
+                reservation_data.component_id
+            )
+        )
+
+        if quantity < reservation_data.quantity:
+
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Estoque insuficiente. "
+                    "Você pode entrar na fila de espera."
+                )
+            )
+
+        # ==================================
+        # CRIAR RESERVA NORMAL
+        # ==================================
+
+        reservation = Reservation(
+
+            user_id=user.id,
+
+            component_id=component.id,
+
+            quantity=reservation_data.quantity,
+
+            loan_date=agora,
+
+            expected_return_date=data_devolucao,
+
+            justificativa=reservation_data.justificativa,
+
+            Obs=reservation_data.Obs,
+
+            status=ReservationStatus.RESERVED.value
+        )
+
+        return reservation_repository.create(
+
+            db,
+
+            reservation
+        )
+
+    except Exception:
+
+        db.rollback()
+
+        raise
 
 def get_reservetions_current_user(
     db: Session,
