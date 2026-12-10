@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from app.services.image_service import salvar_imagem
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.dependencies.auth import get_current_user, require_admin
+from app.dependencies.auth import get_current_user, require_admin, require_control
 
 from app.models import Component, User
 from app.schemas import ComponentCreate, ComponentResponse, ComponentAvailableResponse, QuantityResponse
@@ -21,7 +21,7 @@ async def create_component(
     component: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
     try:
         component_data = ComponentCreate.model_validate_json(
@@ -46,7 +46,7 @@ async def create_component(
 @router.post("/upload")
 async def upload_imagem(
     file: UploadFile = File(...),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
 
     image_url = await salvar_imagem(file)
@@ -58,7 +58,7 @@ async def upload_imagem(
 @router.get("/admin", response_model=List[ComponentResponse], status_code=status.HTTP_200_OK)
 def get_componentes(
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
     return component_service.get_all(db)
 
@@ -83,7 +83,7 @@ def get_by_id(
 def delete_component(
     component_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
 
     return component_service.delete(db, component_id)
@@ -101,6 +101,6 @@ def update_quantity(
     component_id: str,
     new_quantity: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
     return component_service.update_quantity(db, component_id, new_quantity)
