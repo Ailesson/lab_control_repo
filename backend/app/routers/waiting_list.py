@@ -5,7 +5,7 @@ from app.core.database import get_db
 
 from app.dependencies.auth import (
     get_current_user,
-    require_admin
+    require_admin, require_control
 )
 
 from app.models import User
@@ -85,7 +85,7 @@ def get_all_waiting(
 
     db: Session = Depends(get_db),
 
-    admin: User = Depends(require_admin)
+    control: User = Depends(require_control)
 ):
 
     return waiting_list_service.get_all_waiting(db)
