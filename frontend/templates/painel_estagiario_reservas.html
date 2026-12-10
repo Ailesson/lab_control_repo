@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Aprovação de Reservas - Estagiário FEEC</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+
+        .navbar-estagiario {
+            background-color: #0f172a;
+            border-bottom: 3px solid #38bdf8;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: #f8fafc;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <!-- ============================================================
+         NAVBAR DO ESTAGIÁRIO
+         ============================================================ -->
+
+    <nav class="navbar navbar-dark navbar-estagiario shadow-sm mb-4">
+
+        <div class="container">
+
+            <span class="navbar-brand mb-0 h1 d-flex align-items-center">
+
+                <span class="badge bg-info text-dark me-2 font-monospace">
+                    ESTAGIÁRIO
+                </span>
+
+                Gestão de Reservas
+
+            </span>
+
+            <div class="d-flex">
+
+                <a href="./painel_estagiario.html"
+                   class="btn btn-outline-light btn-sm me-2">
+
+                    ← Voltar ao Painel
+
+                </a>
+
+                <button type="button"
+                        id="btnSair"
+                        class="btn btn-outline-light btn-sm">
+
+                    Sair
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+    <!-- ============================================================
+         CONTEÚDO PRINCIPAL
+         ============================================================ -->
+
+    <div class="container">
+
+        <!-- Cabeçalho -->
+        <div class="row mb-4">
+
+            <div class="col-12">
+
+                <h3 class="fw-bold text-dark">
+                    Solicitações Pendentes
+                </h3>
+
+                <p class="text-muted">
+                    Analise e aprove os pedidos de equipamentos
+                    para os projetos e aulas práticas.
+                </p>
+
+            </div>
+
+        </div>
+
+        <!-- ========================================================
+             TABELA 1: SOLICITAÇÕES DE EMPRÉSTIMO
+             ======================================================== -->
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-white p-3 border-bottom-0">
+
+                <!-- Contador atualizado pelo JavaScript -->
+                <h6 class="fw-bold text-secondary mb-0"
+                    id="contadorReservas">
+
+                    A aguardar análise (0)
+
+                </h6>
+
+            </div>
+
+            <div class="card-body p-0 table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th class="ps-4">
+                                Solicitante
+                            </th>
+
+                            <th>
+                                Equipamento
+                            </th>
+
+                            <th>
+                                Período
+                            </th>
+
+                            <th class="text-center">
+                                Ações
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <!-- Reservas carregadas diretamente do FastAPI -->
+                    <tbody id="corpoReservas">
+
+                        <tr>
+
+                            <td colspan="4"
+                                class="text-center py-4 text-muted">
+
+                                <div class="spinner-border spinner-border-sm me-2"
+                                     role="status">
+                                </div>
+
+                                Carregando solicitações...
+
+                            </td>
+
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <!-- Mensagens retornadas pelo JavaScript -->
+            <div class="card-footer bg-light p-3 text-center border-0">
+
+                <small class="text-muted"
+                       id="mensagemReservas"
+                       role="status"
+                       aria-live="polite">
+
+                    Carregando solicitações pendentes...
+
+                </small>
+
+            </div>
+
+        </div>
+
+        <!-- ========================================================
+             TABELA 2: FILA DE ESPERA / AVISE-ME
+             ======================================================== -->
+
+        <div class="card border-0 shadow-sm mb-5">
+
+            <div class="card-header bg-white p-3 border-bottom-0">
+
+                <h6 class="fw-bold text-secondary mb-0">
+
+                    Alunos na Fila de Espera / "Avise-me"
+
+                    (<span id="totalEspera">—</span>)
+
+                </h6>
+
+            </div>
+
+            <div class="card-body p-0 table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th class="ps-4">
+                                Aluno / Matrícula
+                            </th>
+
+                            <th>
+                                Equipamento Solicitado
+                            </th>
+
+                            <th>
+                                Status
+                            </th>
+
+                            <th class="text-center">
+                                Ação
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <!-- Aguardando integração com o backend -->
+                    <tbody id="tabelaEspera">
+
+                        <tr class="linha-vazia-espera">
+
+                            <td colspan="4"
+                                class="text-center py-4 text-muted">
+
+                                <i class="bi bi-clock-history fs-3 d-block mb-2"></i>
+
+                                A fila de espera ainda não está integrada
+                                ao backend.
+
+                            </td>
+
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ============================================================
+         MODAL DE CONFIRMAÇÃO DE SUCESSO
+         ============================================================ -->
+
+    <div class="modal fade"
+         id="modalSucesso"
+         tabindex="-1"
+         aria-labelledby="tituloModalSucesso"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+
+            <div class="modal-content text-center p-3 border-0 shadow">
+
+                <div class="modal-body">
+
+                    <!-- Ícone atualizado pelo JavaScript -->
+                    <div id="iconeModalStatus"
+                         class="text-success mb-2"
+                         style="font-size: 3.5rem; line-height: 1;">
+
+                        ✓
+
+                    </div>
+
+                    <!-- Título atualizado pelo JavaScript -->
+                    <h5 class="fw-bold text-dark"
+                        id="tituloModalSucesso">
+
+                        Concluído!
+
+                    </h5>
+
+                    <!-- Mensagem atualizada pelo JavaScript -->
+                    <p class="text-muted small mb-0"
+                       id="mensagemSucesso">
+
+                        Operação realizada com sucesso.
+
+                    </p>
+
+                </div>
+
+                <div class="modal-footer justify-content-center border-0 p-0 mt-3">
+
+                    <button type="button"
+                            class="btn btn-success btn-sm px-4 fw-bold"
+                            data-bs-dismiss="modal">
+
+                        OK
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Bootstrap JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Integração com o backend FastAPI -->
+    <script type="module" src="../static/js/painel-estagiario-reservas.js"></script>
+
+</body>
+</html>
