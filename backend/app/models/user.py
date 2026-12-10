@@ -112,6 +112,11 @@ class User(Base):
         default=None
     )
 
+    vinculo: Mapped[str] = mapped_column(
+        String(200),
+        nullable=True
+    )
+
     reservations = relationship(
         "Reservation",
         back_populates="user"

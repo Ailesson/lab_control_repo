@@ -34,7 +34,8 @@ def create_user(
         password_hash=hash_password(user_data.password),
         cpf=user_data.cpf,
         matricula = user_data.matricula,
-        telefone=user_data.telefone
+        telefone=user_data.telefone,
+        vinculo = user_data.vinculo
     )
 
     return user_repository.create(db, user)

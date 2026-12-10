@@ -7,12 +7,12 @@ from app.repositories import user_repository
 
 def authenticate_user(
     db: Session,
-    email: str,
+    cpf: str,
     password: str
 ):
-    user = user_repository.get_by_email(
+    user = user_repository.get_by_cpf(
         db,
-        email
+        cpf
     )
 
     if user is None:
@@ -29,12 +29,12 @@ def authenticate_user(
 
 def login(
     db: Session,
-    email: str,
+    cpf: str,
     password: str
 ):
     user = authenticate_user(
         db,
-        email,
+        cpf,
         password
     )
 

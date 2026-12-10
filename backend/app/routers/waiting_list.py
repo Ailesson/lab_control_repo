@@ -24,10 +24,6 @@ router = APIRouter(
     tags=["Fila de Espera"]
 )
 
-# ==========================================
-# ENTRAR NA FILA
-# ==========================================
-
 @router.post(
     "/",
     response_model=WaitingListResponse,
@@ -51,9 +47,6 @@ def create_waiting(
         current_user
     )
 
-# ==========================================
-# CONSULTAR MINHAS FILAS
-# ==========================================
 
 @router.get(
     "/",
@@ -73,9 +66,6 @@ def get_my_waiting(
         current_user
     )
 
-# ==========================================
-# ADMINISTRADOR CONSULTAR FILAS
-# ==========================================
 
 @router.get(
     "/admin",
@@ -90,9 +80,6 @@ def get_all_waiting(
 
     return waiting_list_service.get_all_waiting(db)
 
-# ==========================================
-# CONSULTAR POSIÇÃO NA FILA
-# ==========================================
 
 @router.get("/posicao/{component_id}")
 def get_position(
@@ -113,9 +100,6 @@ def get_position(
         current_user
     )
 
-# ==========================================
-# CANCELAR FILA
-# ==========================================
 
 @router.patch(
     "/{waiting_id}/cancelar",
