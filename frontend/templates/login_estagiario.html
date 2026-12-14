@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -103,21 +104,23 @@
             <!-- Formulário integrado ao FastAPI -->
             <form id="form-login-estagiario" method="POST">
 
-                <!-- E-mail do estagiário -->
+                <!-- CPF do estagiário -->
                 <div class="mb-3">
 
-                    <label for="matriculaEstagiario"
+                    <label for="identificador"
                            class="form-label fw-semibold text-secondary small">
 
-                        E-mail Institucional
+                        CPF
 
                     </label>
 
-                    <input type="email"
+                    <input type="text"
                            class="form-control"
-                           id="matriculaEstagiario"
-                           name="email"
-                           placeholder="estagiario@ufam.edu.br"
+                           id="identificador"
+                           name="identificador"
+                           placeholder="000.000.000-00"
+                           maxlength="14"
+                           inputmode="numeric"
                            required
                            autocomplete="username">
 

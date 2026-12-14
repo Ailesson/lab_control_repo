@@ -158,6 +158,25 @@ def delete(
             detail="Componente não encontrado"
         )
     
+    reservations = component.reservations
+
+    devolucoes = 0
+
+    status_devolvido = [
+        "devolvido",
+        "devolvido_atrasado"
+    ]
+
+    for reservation in reservations:
+        if reservation.status not in status_devolvido:
+            devolucoes+=1
+
+    if devolucoes>0:
+        raise HTTPException(
+            status_code=409,
+            detail="Não é possível excluir um equipamento que possui reservas vinculadas."
+        )
+    
     component_repository.delete(db, component)
     return {
         "detail": "Componente deletado"}

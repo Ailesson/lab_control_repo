@@ -2842,17 +2842,19 @@ async function iniciar() {
 
         const perfis = {
 
-            user: "Aluno",
+            aluno_grad: "Aluno",
 
-            control: "Controle",
+            aluno_pos: "Aluno",
 
-            admin: "Administrador"
+            professor: "Professor",
+
+            TAE: "TAE"
         };
 
         elementos.perfil.textContent =
 
             `${usuario.name} | Perfil: ${
-                perfis[usuario.role] || usuario.role
+                perfis[usuario.vinculo] || usuario.vinculo
             }`;
 
         // ==================================

@@ -1,15 +1,21 @@
+
 import { apiRequest } from "./api.js";
 
 // ==========================================
-// ELEMENTOS DO HTML
+// 1. CONFIGURAÇÕES
 // ==========================================
+
+const PAGINA_PAINEL = "./painel_estagiario.html";
+
+const ROTA_LOGIN = "/auth/login/cpf";
+const ROTA_USUARIO = "/user/me";
 
 const formulario = document.getElementById(
     "form-login-estagiario"
 );
 
-const matriculaInput = document.getElementById(
-    "matriculaEstagiario"
+const cpfInput = document.getElementById(
+    "identificador"
 );
 
 const senhaInput = document.getElementById(
@@ -27,39 +33,59 @@ const btnEntrar = formulario.querySelector(
 let autenticando = false;
 
 // ==========================================
-// ROTAS DO BACKEND
+// 2. MÁSCARA DO CPF
 // ==========================================
 
-const ROTA_LOGIN = "/auth/login/json";
+cpfInput.addEventListener("input", () => {
 
-const ROTA_USUARIO = "/user/me";
+    let cpf = cpfInput.value
+        .replace(/\D/g, "")
+        .slice(0, 11);
 
-const PAGINA_PAINEL = "./painel_estagiario.html";
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
+
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
+
+    cpf = cpf.replace(
+        /(\d{3})(\d{1,2})$/,
+        "$1-$2"
+    );
+
+    cpfInput.value = cpf;
+
+    ocultarErro();
+});
 
 // ==========================================
-// 1. EXIBIR MENSAGEM DE ERRO
+// 3. EXIBIR MENSAGEM DE ERRO
 // ==========================================
 
 function mostrarErro(texto) {
 
     mensagemErro.textContent = texto;
 
-    mensagemErro.className = "alert alert-danger";
+    mensagemErro.classList.remove("d-none");
 }
 
 // ==========================================
-// 2. OCULTAR MENSAGEM DE ERRO
+// 4. OCULTAR MENSAGEM DE ERRO
 // ==========================================
 
 function ocultarErro() {
 
     mensagemErro.textContent = "";
 
-    mensagemErro.className = "alert alert-danger d-none";
+    mensagemErro.classList.add("d-none");
 }
 
 // ==========================================
-// 3. CONTROLAR CARREGAMENTO
+// 5. CONTROLAR CARREGAMENTO
 // ==========================================
 
 function controlarCarregamento(carregando) {
@@ -68,7 +94,7 @@ function controlarCarregamento(carregando) {
 
     btnEntrar.disabled = carregando;
 
-    matriculaInput.disabled = carregando;
+    cpfInput.disabled = carregando;
 
     senhaInput.disabled = carregando;
 
@@ -91,10 +117,17 @@ function controlarCarregamento(carregando) {
 }
 
 // ==========================================
-// 4. VERIFICAR PERMISSÃO DO USUÁRIO
+// 6. VERIFICAR PERMISSÃO DO USUÁRIO
 // ==========================================
 
 function verificarPermissao(usuario) {
+
+    if (!usuario?.is_active) {
+
+        throw new Error(
+            "Sua conta está inativa. Contate o administrador."
+        );
+    }
 
     const role = String(
         usuario.role ?? ""
@@ -104,12 +137,8 @@ function verificarPermissao(usuario) {
         usuario.status ?? ""
     ).trim().toLowerCase();
 
-    if (!usuario.is_active) {
-
-        throw new Error(
-            "Sua conta está inativa."
-        );
-    }
+    // Verificar se o usuário está bloqueado
+    // ou inativo
 
     if (
         statusUsuario === "bloqueado" ||
@@ -122,6 +151,7 @@ function verificarPermissao(usuario) {
     }
 
     // Somente estagiários podem acessar esta área
+
     if (role !== "control") {
 
         throw new Error(
@@ -133,7 +163,7 @@ function verificarPermissao(usuario) {
 }
 
 // ==========================================
-// 5. REALIZAR LOGIN
+// 7. REALIZAR LOGIN
 // ==========================================
 
 formulario.addEventListener("submit", async evento => {
@@ -148,18 +178,29 @@ formulario.addEventListener("submit", async evento => {
     // CAPTURAR DADOS DO FORMULÁRIO
     // ======================================
 
-    const identificacao = matriculaInput.value.trim();
+    // Remover a máscara do CPF
 
-    const senha = senhaInput.value;
+    const cpf = cpfInput.value.replace(/\D/g, "");
+
+    const password = senhaInput.value;
 
     // ======================================
     // VALIDAR CAMPOS
     // ======================================
 
-    if (!identificacao || !senha) {
+    if (cpf.length !== 11) {
 
         mostrarErro(
-            "Preencha todos os campos."
+            "Informe um CPF válido."
+        );
+
+        return;
+    }
+
+    if (!password) {
+
+        mostrarErro(
+            "Informe sua senha."
         );
 
         return;
@@ -170,13 +211,14 @@ formulario.addEventListener("submit", async evento => {
     // ======================================
 
     const dados = {
-        email: identificacao,
-        password: senha
+        cpf: cpf,
+        password: password
     };
 
     controlarCarregamento(true);
 
     // Remover token de uma sessão anterior
+
     sessionStorage.removeItem("access_token");
 
     let loginConcluido = false;
@@ -188,7 +230,9 @@ formulario.addEventListener("submit", async evento => {
         // ==================================
 
         const resposta = await apiRequest(
+
             ROTA_LOGIN,
+
             {
                 method: "POST",
 
@@ -234,16 +278,17 @@ formulario.addEventListener("submit", async evento => {
         // REDIRECIONAR PARA O PAINEL
         // ==================================
 
-        loginConcluido = true;
-
         window.location.replace(
             PAGINA_PAINEL
         );
+
+        loginConcluido = true;
 
     } catch (erro) {
 
         // Remover token caso a autenticação
         // ou a autorização não seja concluída
+
         sessionStorage.removeItem(
             "access_token"
         );
@@ -256,13 +301,13 @@ formulario.addEventListener("submit", async evento => {
         if (erro.status === 401) {
 
             mostrarErro(
-                "E-mail ou senha incorretos."
+                "CPF ou senha incorretos."
             );
 
         } else if (erro.status === 403) {
 
             mostrarErro(
-                "Você não possui permissão para acessar esta área."
+                "Sua conta está inativa ou não possui acesso."
             );
 
         } else if (erro.status === 429) {
@@ -289,13 +334,8 @@ formulario.addEventListener("submit", async evento => {
 });
 
 // ==========================================
-// 6. LIMPAR ERROS DURANTE A DIGITAÇÃO
+// 8. LIMPAR ERROS DURANTE A DIGITAÇÃO
 // ==========================================
-
-matriculaInput.addEventListener(
-    "input",
-    ocultarErro
-);
 
 senhaInput.addEventListener(
     "input",

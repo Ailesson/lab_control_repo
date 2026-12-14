@@ -364,7 +364,6 @@ def importar_csv(
 def validar_aluno(
     db: Session,
     cpf: str,
-    email: str
 ):
 
     erro = HTTPException(
@@ -378,10 +377,6 @@ def validar_aluno(
     try:
 
         cpf = normalizar_cpf(cpf)
-
-        email = str(
-            email_validator.validate_python(email.strip())
-        ).lower()
 
     except (ValueError, ValidationError):
 

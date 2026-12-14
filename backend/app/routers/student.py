@@ -24,7 +24,7 @@ router = APIRouter(
 
 
 @router.post(
-    "/importar",
+    "/importar/alunos",
     status_code=status.HTTP_200_OK
 )
 def importar_alunos(
@@ -43,7 +43,7 @@ def importar_alunos(
 
 
 @router.get(
-    "/",
+    "/alunos",
     response_model=list[StudentResponse],
     status_code=status.HTTP_200_OK
 )
@@ -59,7 +59,7 @@ def get_students(
 
 
 @router.get(
-    "/cpf/{cpf}",
+    "/cpf/{cpf}/alunos",
     response_model=StudentResponse,
     status_code=status.HTTP_200_OK
 )

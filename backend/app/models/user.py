@@ -117,9 +117,10 @@ class User(Base):
         nullable=True
     )
 
-    reservations = relationship(
+    reservations: Mapped[list["Reservation"]] = relationship(
         "Reservation",
-        back_populates="user"
+        back_populates="user",
+        cascade="all, delete-orphan"
     )
 
     password_resets = relationship(

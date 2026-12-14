@@ -28,7 +28,7 @@ def login(
 
 
 @router.post(
-    "/login/json",
+    "/login/cpf",
     response_model=Token,
     status_code=status.HTTP_202_ACCEPTED,
 )
