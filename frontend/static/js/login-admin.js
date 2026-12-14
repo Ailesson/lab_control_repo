@@ -1,113 +1,232 @@
+
 import { apiRequest } from "./api.js";
 
 // ==========================================
 // 1. CONFIGURAÇÕES
 // ==========================================
 
-// Ajuste para a rota real do seu painel no FastAPI se necessário (ex.: "/painel-admin")
 const PAGINA_ADMIN = "./painel_admin.html";
 
+const ROTA_LOGIN = "/auth/login/cpf";
+const ROTA_USUARIO = "/user/me";
+
 const form = document.getElementById("form-login-admin");
-const identificadorInput = document.getElementById("emailAdmin");
+const cpfInput = document.getElementById("identificador");
 const senhaInput = document.getElementById("senhaAdmin");
 const erroLogin = document.getElementById("erroLoginAdmin");
 
-const btnEntrar = form?.querySelector('button[type="submit"]');
+const btnEntrar = form.querySelector('button[type="submit"]');
 
 // ==========================================
-// 2. FUNÇÕES AUXILIARES
+// 2. MÁSCARA DO CPF
+// ==========================================
+
+cpfInput.addEventListener("input", () => {
+
+    let cpf = cpfInput.value
+        .replace(/\D/g, "")
+        .slice(0, 11);
+
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
+
+    cpf = cpf.replace(
+        /(\d{3})(\d)/,
+        "$1.$2"
+    );
+
+    cpf = cpf.replace(
+        /(\d{3})(\d{1,2})$/,
+        "$1-$2"
+    );
+
+    cpfInput.value = cpf;
+});
+
+// ==========================================
+// 3. FUNÇÕES AUXILIARES
 // ==========================================
 
 function mostrarErro(mensagem) {
-    if (!erroLogin) return;
+
     erroLogin.textContent = mensagem;
+
     erroLogin.classList.remove("d-none");
 }
 
 function limparErro() {
-    if (!erroLogin) return;
+
     erroLogin.textContent = "";
+
     erroLogin.classList.add("d-none");
 }
 
 function alterarCarregamento(carregando) {
-    if (!btnEntrar) return;
+
     btnEntrar.disabled = carregando;
+
     btnEntrar.textContent = carregando
-        ? "AUTENTICANDO..."
+        ? "ENTRANDO..."
         : "ENTRAR NA ADMINISTRAÇÃO";
 }
 
 // ==========================================
-// 3. EVENTO DE LOGIN
+// 4. REALIZAR LOGIN ADMINISTRATIVO
 // ==========================================
 
-form?.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
+form.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
     limparErro();
 
-    const identificador = identificadorInput?.value.trim() || "";
-    const password = senhaInput?.value || "";
+    // Remover a máscara do CPF
 
-    if (!identificador || !password) {
-        mostrarErro("Preencha seu identificador e senha.");
-        return;
-    }
+    const cpf = cpfInput.value.replace(/\D/g, "");
 
-    if (!identificador.includes("@")) {
+    const password = senhaInput.value;
+
+    // ======================================
+    // VALIDAR CAMPOS
+    // ======================================
+
+    if (cpf.length !== 11) {
+
         mostrarErro(
-            "O login por SIAPE ainda não está disponível. " +
-            "Utilize seu e-mail institucional por enquanto."
+            "Informe um CPF válido."
         );
+
         return;
     }
+
+    if (!password) {
+
+        mostrarErro(
+            "Informe sua senha."
+        );
+
+        return;
+    }
+
+    // ======================================
+    // DADOS DA REQUISIÇÃO
+    // ======================================
+
+    const body = {
+        cpf: cpf,
+        password: password
+    };
 
     alterarCarregamento(true);
+
     sessionStorage.removeItem("access_token");
 
     try {
-        // 1. Autenticação no FastAPI
-        const resposta = await apiRequest("/auth/login/json", {
-            method: "POST",
-            body: JSON.stringify({
-                email: identificador,
-                password: password
-            })
-        });
 
-        if (!resposta?.access_token) {
-            throw new Error("A API não retornou um token de acesso.");
+        // ==================================
+        // AUTENTICAR USUÁRIO
+        // ==================================
+
+        const token = await apiRequest(
+
+            ROTA_LOGIN,
+
+            {
+                method: "POST",
+
+                body: JSON.stringify(body)
+            }
+        );
+
+        if (!token?.access_token) {
+
+            throw new Error(
+                "A API não retornou um token de acesso."
+            );
         }
 
-        sessionStorage.setItem("access_token", resposta.access_token);
+        // ==================================
+        // ARMAZENAR TOKEN JWT
+        // ==================================
 
-        // 2. Buscar dados do usuário autenticado
-        const usuario = await apiRequest("/user/me");
+        sessionStorage.setItem(
+            "access_token",
+            token.access_token
+        );
+
+        // ==================================
+        // CONSULTAR USUÁRIO
+        // ==================================
+
+        const usuario = await apiRequest(
+            ROTA_USUARIO
+        );
 
         if (!usuario?.is_active) {
-            throw new Error("Sua conta está inativa. Contate o administrador.");
+
+            throw new Error(
+                "Usuário inativo. Contate o administrador."
+            );
         }
 
-        // 3. Validar papel administrativo
-        if (usuario.role !== "admin") {
+        // ==================================
+        // VERIFICAR PERFIL ADMINISTRATIVO
+        // ==================================
+
+        const role = String(
+            usuario.role ?? ""
+        ).trim().toLowerCase();
+
+        if (role !== "admin") {
+
             throw new Error(
                 "Acesso negado. Sua conta não possui permissão de administrador."
             );
         }
 
-        // 4. Redirecionar para o painel administrativo
-        window.location.assign(PAGINA_ADMIN);
+        // ==================================
+        // REDIRECIONAR ADMINISTRADOR
+        // ==================================
 
-    } catch (erro) {
-        console.error("Erro no login administrativo:", erro);
+        window.location.replace(PAGINA_ADMIN);
+
+    } catch (error) {
+
         sessionStorage.removeItem("access_token");
 
-        if (erro?.status === 401) {
-            mostrarErro("E-mail ou senha inválidos.");
+        console.error(
+            "Erro durante o login administrativo:",
+            error
+        );
+
+        if (error.status === 401) {
+
+            mostrarErro(
+                "CPF ou senha incorretos."
+            );
+
+        } else if (error.status === 403) {
+
+            mostrarErro(
+                "Sua conta está inativa ou não possui acesso."
+            );
+
+        } else if (error.status === 429) {
+
+            mostrarErro(
+                "Muitas tentativas de acesso. Tente novamente mais tarde."
+            );
+
         } else {
-            mostrarErro(erro?.message || "Não foi possível realizar o login.");
+
+            mostrarErro(
+                error.message ||
+                "Não foi possível realizar o login."
+            );
         }
-    } finally {
+
         alterarCarregamento(false);
     }
 });

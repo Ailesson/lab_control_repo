@@ -18,7 +18,9 @@ from app.routers import (
     component_router,
     reservation_router,
     waiting_list_router,
-    student_router
+    student_router,
+    professor_router,
+    tae_router
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -94,3 +96,7 @@ app.include_router(reservation_router)
 app.include_router(waiting_list_router)
 
 app.include_router(student_router)
+
+app.include_router(professor_router)
+
+app.include_router(tae_router)

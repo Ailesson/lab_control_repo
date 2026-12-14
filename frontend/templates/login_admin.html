@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -100,22 +101,24 @@
             <!-- Formulário integrado ao FastAPI -->
             <form id="form-login-admin">
 
-                <!-- Identificação do administrador -->
+                <!-- CPF do administrador -->
                 <div class="mb-3">
 
-                    <label for="emailAdmin"
+                    <label for="identificador"
                            class="form-label fw-semibold text-secondary small">
 
-                        E-mail Institucional
+                        CPF
 
                     </label>
 
-                    <input type="email"
+                    <input type="text"
                            class="form-control"
-                           id="emailAdmin"
-                           name="email"
-                           placeholder="Digite seu e-mail"
+                           id="identificador"
+                           name="identificador"
+                           placeholder="000.000.000-00"
                            required
+                           maxlength="14"
+                           inputmode="numeric"
                            autocomplete="username">
 
                 </div>
@@ -188,16 +191,12 @@
 
     </button>
 
-    <!-- ============================================================
-         SCRIPT: CONTROLE DE TEMA E LOGOS INSTITUCIONAIS
-         ============================================================ -->
-
+    <!-- Controle de tema e logos institucionais -->
     <script>
 
         const themeToggleBtn = document.getElementById('themeToggle');
         const body = document.body;
 
-        // Atualiza os logos de acordo com o tema selecionado
         function atualizarLogos() {
 
             const isLight = body.classList.contains('light-theme');
@@ -220,7 +219,7 @@
 
         }
 
-        // Recupera o tema salvo no navegador
+        // Recupera o tema salvo
         if (localStorage.getItem('theme') === 'light') {
 
             body.classList.add('light-theme');
@@ -251,10 +250,26 @@
 
     </script>
 
-    <!-- ============================================================
-         INTEGRAÇÃO COM O BACKEND FASTAPI
-         ============================================================ -->
+    <!-- Máscara automática de CPF -->
+    <script>
 
+        const campoCpf = document.getElementById('identificador');
+
+        campoCpf.addEventListener('input', function () {
+
+            let cpf = this.value.replace(/\D/g, '').slice(0, 11);
+
+            cpf = cpf.replace(/(\d{3})(\d)/, '$1.$2');
+            cpf = cpf.replace(/(\d{3})(\d)/, '$1.$2');
+            cpf = cpf.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+
+            this.value = cpf;
+
+        });
+
+    </script>
+
+    <!-- Integração com o backend FastAPI -->
     <script type="module" src="../static/js/login-admin.js"></script>
 
 </body>

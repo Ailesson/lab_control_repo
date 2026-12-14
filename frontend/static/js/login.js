@@ -1,15 +1,14 @@
+
 import { apiRequest } from "./api.js";
 
-const PAGINAS = {
-    admin: "./painel_admin.html",
-    control: "./painel_estagiario.html",
-    user: "./painel.html"
-};
+// ==========================================
+// 1. CONFIGURAÇÕES
+// ==========================================
 
+const PAGINA_USUARIO = "./painel.html";
 
 const ROTA_LOGIN = "/auth/login/cpf";
 const ROTA_USUARIO = "/user/me";
-
 
 const form = document.getElementById("form-login");
 const btnEntrar = document.getElementById("btn-entrar");
@@ -18,6 +17,9 @@ const erroLogin = document.getElementById("erro-login");
 const cpfInput = document.getElementById("identificador");
 const senhaInput = document.getElementById("senha");
 
+// ==========================================
+// 2. MÁSCARA DO CPF
+// ==========================================
 
 cpfInput.addEventListener("input", () => {
 
@@ -43,6 +45,9 @@ cpfInput.addEventListener("input", () => {
     cpfInput.value = cpf;
 });
 
+// ==========================================
+// 3. FUNÇÕES AUXILIARES
+// ==========================================
 
 function mostrarErro(mensagem) {
 
@@ -51,17 +56,31 @@ function mostrarErro(mensagem) {
     erroLogin.classList.remove("d-none");
 }
 
+function limparErro() {
+
+    erroLogin.textContent = "";
+
+    erroLogin.classList.add("d-none");
+}
+
+function alterarCarregamento(carregando) {
+
+    btnEntrar.disabled = carregando;
+
+    btnEntrar.textContent = carregando
+        ? "ENTRANDO..."
+        : "ENTRAR";
+}
+
 // ==========================================
-// REALIZAR LOGIN
+// 4. REALIZAR LOGIN
 // ==========================================
 
 form.addEventListener("submit", async event => {
 
     event.preventDefault();
 
-    erroLogin.textContent = "";
-
-    erroLogin.classList.add("d-none");
+    limparErro();
 
     // Remover a máscara do CPF
 
@@ -75,14 +94,18 @@ form.addEventListener("submit", async event => {
 
     if (cpf.length !== 11) {
 
-        mostrarErro("Informe um CPF válido.");
+        mostrarErro(
+            "Informe um CPF válido."
+        );
 
         return;
     }
 
     if (!password) {
 
-        mostrarErro("Informe sua senha.");
+        mostrarErro(
+            "Informe sua senha."
+        );
 
         return;
     }
@@ -96,9 +119,7 @@ form.addEventListener("submit", async event => {
         password: password
     };
 
-    btnEntrar.disabled = true;
-
-    btnEntrar.textContent = "ENTRANDO...";
+    alterarCarregamento(true);
 
     sessionStorage.removeItem("access_token");
 
@@ -143,6 +164,10 @@ form.addEventListener("submit", async event => {
             ROTA_USUARIO
         );
 
+        // ==================================
+        // VERIFICAR SE A CONTA ESTÁ ATIVA
+        // ==================================
+
         if (!usuario?.is_active) {
 
             throw new Error(
@@ -151,33 +176,22 @@ form.addEventListener("submit", async event => {
         }
 
         // ==================================
-        // VERIFICAR PERFIL
+        // REDIRECIONAR PARA O PAINEL
+        // INDEPENDENTEMENTE DA ROLE
         // ==================================
 
-        const role = String(
-            usuario.role ?? ""
-        ).trim().toLowerCase();
-
-        const proximaPagina = PAGINAS[role];
-
-        if (!proximaPagina) {
-
-            throw new Error(
-                `Perfil não configurado: ${role}`
-            );
-        }
-
-        // ==================================
-        // REDIRECIONAR USUÁRIO
-        // ==================================
-
-        window.location.replace(proximaPagina);
+        window.location.replace(
+            PAGINA_USUARIO
+        );
 
     } catch (error) {
 
         sessionStorage.removeItem("access_token");
 
-        console.error("Erro durante o login:", error);
+        console.error(
+            "Erro durante o login:",
+            error
+        );
 
         if (error.status === 401) {
 
@@ -205,8 +219,14 @@ form.addEventListener("submit", async event => {
             );
         }
 
-        btnEntrar.disabled = false;
-
-        btnEntrar.textContent = "ENTRAR";
+        alterarCarregamento(false);
     }
 });
+
+// ==========================================
+// 5. LIMPAR ERROS DURANTE A DIGITAÇÃO
+// ==========================================
+
+cpfInput.addEventListener("input", limparErro);
+
+senhaInput.addEventListener("input", limparErro);

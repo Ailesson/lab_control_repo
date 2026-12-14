@@ -69,7 +69,8 @@ class Component(Base):
             default=None
         )
 
-    reservations = relationship(
+    reservations: Mapped[list["Reservation"]] = relationship(
         "Reservation",
-        back_populates="component"
+        back_populates="component",
+        cascade="all, delete-orphan"
     )
