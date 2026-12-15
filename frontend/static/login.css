@@ -3,7 +3,7 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. CONFIGURAÇÃO DE VARIÁVEIS DE COR (DINÂMICA DE TEMAS)
+1. CONFIGURAÇÃO DE VARIÁVEIS DE COR (DINÂMICA DE TEMAS)
    -------------------------------------------------------------------------- */
 
 /* TEMA ESCURO PADRÃO */
@@ -37,7 +37,7 @@ body.light-theme {
 }
 
 /* --------------------------------------------------------------------------
-   2. ESTRUTURA E ESTILIZAÇÃO DA TELA DE LOGIN (DINÂMICA)
+2. ESTRUTURA E ESTILIZAÇÃO DA TELA DE LOGIN (DINÂMICA)
    -------------------------------------------------------------------------- */
 
 /* Container geral que centraliza o login na tela */
@@ -50,6 +50,48 @@ body.light-theme {
     padding: 20px;
     background: var(--bg-geral); 
     transition: background 0.3s ease;
+}
+
+/* Padronização e alinhamento dos logos institucionais */
+.logo-institucional {
+    display: block;
+    object-fit: contain;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+/* UFAM (brasão circular) */
+.logo-ufam,
+#logoUfam {
+    width: 96px !important;
+    height: 96px !important;
+    max-width: 96px !important;
+    max-height: 96px !important;
+    transform: scale(1);
+    transition: transform 0.2s ease;
+}
+
+/* Aumenta o logo da UFAM apenas na tela clara */
+body.light-theme .logo-ufam,
+body.light-theme #logoUfam {
+    transform: scale(1.18) !important;
+}
+
+/* FEEC (limitado em largura e altura para não estourar o card) */
+.logo-feec {
+    width: auto;
+    height: auto;
+    max-width: 110px;
+    max-height: 88px;
+}
+
+/* PPGEE */
+.logo-ppgee {
+    width: auto;
+    height: auto;
+    max-width: 150px;
+    max-height: 52px;
+    margin: 0 auto;
 }
 
 /* O Cartão de Login que se adapta aos temas */
@@ -143,7 +185,7 @@ body.light-theme {
 
 
 /* --------------------------------------------------------------------------
-   3. BOTÕES AUXILIARES FLUTUANTES
+3. BOTÕES AUXILIARES FLUTUANTES
    -------------------------------------------------------------------------- */
 
 /* Botão de Acesso Restrito Administrativo */
@@ -212,7 +254,7 @@ body.light-theme .btn-theme-toggle {
 
 
 /* --------------------------------------------------------------------------
-   4. CORREÇÃO PARA AS OPÇÕES DO SELECT (VÍNCULO UFAM)
+4. CORREÇÃO PARA AS OPÇÕES DO SELECT (VÍNCULO UFAM)
    -------------------------------------------------------------------------- */
 
 /* Modo Escuro (Padrão): Fundo escuro e texto claro para as opções */

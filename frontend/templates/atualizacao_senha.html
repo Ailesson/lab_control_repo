@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="referrer" content="no-referrer">
+
+    <title>Atualização de Senha - Reserva FEEC</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="../static/login.css">
+
+</head>
+
+<body>
+
+    <div class="login-wrapper">
+
+        <div class="card login-card">
+
+            <!-- CABEÇALHO INSTITUCIONAL -->
+
+            <div class="text-center mb-4">
+
+                <div class="d-flex justify-content-center align-items-center gap-4 mb-3">
+
+                    <img id="logoUfam"
+                         src="../static/logo-ufam.svg"
+                         data-dark="../static/logo-ufam-dark.png"
+                         data-light="../static/logo-ufam-light.svg"
+                         alt="Logo UFAM"
+                         width="110">
+
+                    <img id="logoFeec"
+                         src="../static/logo-feec3.png"
+                         data-dark="../static/logo-feec3.png"
+                         data-light="../static/logo-feec3.png"
+                         alt="Logo FEEC"
+                         width="90">
+
+                </div>
+
+                <div>
+
+                    <img id="logoPpgee"
+                         src="../static/ppgee-branca.png"
+                         data-dark="../static/ppgee-branca.png"
+                         data-light="../static/ppgee-colorido.png"
+                         alt="Logo PPGEE"
+                         width="120">
+
+                </div>
+
+                <h3 class="fw-bold mt-3"
+                    style="color: var(--texto-titulo) !important;">
+
+                    Redefinir Senha
+
+                </h3>
+
+                <p class="mb-0 small"
+                   style="color: var(--texto-subtitulo) !important;">
+
+                    Informe sua nova senha para recuperar
+                    o acesso ao sistema de almoxarifado.
+
+                </p>
+
+            </div>
+
+            <!-- MENSAGEM DE FEEDBACK -->
+
+            <div id="mensagemAtualizacao"
+                 class="alert d-none"
+                 role="alert"
+                 aria-live="polite">
+            </div>
+
+            <!-- FORMULÁRIO DE ATUALIZAÇÃO -->
+
+            <form id="formAtualizacaoSenha" method="POST">
+
+                <!-- NOVA SENHA -->
+
+                <div class="mb-3">
+
+                    <label for="novaSenha"
+                           class="form-label fw-semibold text-secondary small">
+
+                        Nova Senha
+
+                    </label>
+
+                    <input type="password"
+                           class="form-control"
+                           id="novaSenha"
+                           name="nova_senha"
+                           placeholder="Digite sua nova senha"
+                           autocomplete="new-password"
+                           minlength="8"
+                           required>
+
+                    <div class="form-text small"
+                         style="color: var(--texto-subtitulo) !important;">
+
+                        A senha deve conter pelo menos 8 caracteres.
+
+                    </div>
+
+                </div>
+
+                <!-- CONFIRMAR SENHA -->
+
+                <div class="mb-3">
+
+                    <label for="confirmarSenha"
+                           class="form-label fw-semibold text-secondary small">
+
+                        Confirmar Nova Senha
+
+                    </label>
+
+                    <input type="password"
+                           class="form-control"
+                           id="confirmarSenha"
+                           name="confirmar_senha"
+                           placeholder="Digite novamente sua senha"
+                           autocomplete="new-password"
+                           minlength="8"
+                           required>
+
+                </div>
+
+                <!-- MOSTRAR SENHAS -->
+
+                <div class="form-check mb-4">
+
+                    <input type="checkbox"
+                           class="form-check-input"
+                           id="mostrarSenhas">
+
+                    <label class="form-check-label small"
+                           for="mostrarSenhas"
+                           style="color: var(--texto-subtitulo) !important;">
+
+                        Mostrar senhas
+
+                    </label>
+
+                </div>
+
+                <!-- BOTÃO ATUALIZAR -->
+
+                <div class="d-grid gap-2">
+
+                    <button type="submit"
+                            id="btnAtualizarSenha"
+                            class="btn btn-primary fw-bold text-uppercase py-2"
+                            disabled>
+
+                        Atualizar Senha
+
+                    </button>
+
+                </div>
+
+            </form>
+
+            <!-- VOLTAR PARA O LOGIN -->
+
+            <div class="text-center mt-4 pt-3 border-top"
+                 style="border-color: rgba(148, 163, 184, 0.2) !important;">
+
+                <a href="./login.html"
+                   class="text-decoration-none fw-bold link-custom">
+
+                    ← Voltar para o Login
+
+                </a>
+
+            </div>
+
+            <!-- SOLICITAR NOVO LINK -->
+
+            <div class="text-center mt-3">
+
+                <a href="./esqueci_senha.html"
+                   class="text-decoration-none small link-custom">
+
+                    Solicitar novo link de recuperação
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- BOTÃO DE TEMA -->
+
+    <button type="button"
+            class="btn-theme-toggle"
+            id="themeToggle"
+            title="Alternar Tema"
+            aria-label="Alternar tema">
+
+        ☀️
+
+    </button>
+
+    <!-- INTEGRAÇÃO COM BACKEND -->
+
+    <script type="module"
+            src="../static/js/atualizacao_senha.js">
+    </script>
+
+</body>
+
+</html>

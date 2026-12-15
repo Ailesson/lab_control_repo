@@ -1,0 +1,68 @@
+services:
+
+  backend:
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: lab-control-backend
+
+    restart: unless-stopped
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      DATABASE_URL: sqlite:////app/data/almoxarifado.db
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8081}
+      TZ: America/Manaus
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/media:/app/media
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+    networks:
+      - lab-network
+
+  frontend:
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    container_name: lab-control-frontend
+
+    restart: unless-stopped
+
+    environment:
+      TZ: America/Manaus
+
+    ports:
+      - "8081:80"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    networks:
+      - lab-network
+
+networks:
+
+  lab-network:
+    driver: bridge
