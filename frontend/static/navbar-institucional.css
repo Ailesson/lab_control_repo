@@ -1,0 +1,71 @@
+/* ============================================================
+   ESTILO PADRÃO DA NAVBAR INSTITUCIONAL (UFAM / FEEC / PPGEE)
+   ============================================================ */
+
+.navbar-institucional {
+    background-color: #1e293b;
+}
+
+.navbar-logos {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-shrink: 0;
+}
+
+.navbar-logo {
+    height: 32px;
+    width: auto;
+    max-width: 140px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Ajuste fino opcional por logotipo, caso algum tenha proporção diferente */
+.navbar-logo-ufam {
+    height: 34px;
+}
+
+.navbar-logo-feec {
+    height: 30px;
+    max-width: 150px;
+}
+
+.navbar-logo-ppgee {
+    height: 32px;
+    max-width: 130px;
+}
+
+.navbar-titulo-sistema {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 0;
+}
+
+/* Responsividade para telas menores */
+@media (max-width: 768px) {
+    .navbar-logo {
+        height: 26px;
+        max-width: 105px;
+    }
+
+    .navbar-logo-ufam {
+        height: 28px;
+    }
+
+    .navbar-logo-feec {
+        height: 24px;
+        max-width: 115px;
+    }
+
+    .navbar-logo-ppgee {
+        height: 26px;
+        max-width: 100px;
+    }
+
+    .navbar-titulo-sistema {
+        font-size: 0.95rem;
+    }
+}

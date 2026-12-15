@@ -14,6 +14,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="../static/painel.css">
+
+    <style>
+        .navbar-logo {
+            height: 32px;
+            width: auto;
+            max-width: 90px;
+            object-fit: contain;
+            display: block;
+        }
+
+        @media (max-width: 576px) {
+            .navbar-logo {
+                height: 26px;
+                max-width: 72px;
+            }
+        }
+    </style>
 </head>
 
 <body class="bg-light">
@@ -24,11 +41,32 @@
 
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
 
-        <div class="container d-flex justify-content-between align-items-center gap-2">
+        <div class="container d-flex justify-content-between align-items-center gap-2 flex-wrap">
 
-            <span class="navbar-brand mb-0 h1 text-wrap">
-                Sistema de Reservas - Laboratório de Energia e Controle
-            </span>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+
+                <!-- Logotipos institucionais (UFAM, FEEC e PPGEE) -->
+                <div class="d-flex align-items-center gap-2">
+
+                    <img src="../static/logo-ufam.png"
+                         alt="Logo UFAM"
+                         class="navbar-logo">
+
+                    <img src="../static/logo-feec-branco-horizontal.svg"
+                         alt="Logo FEEC"
+                         class="navbar-logo">
+
+                    <img src="../static/ppgee-branca.png"
+                         alt="Logo PPGEE"
+                         class="navbar-logo">
+
+                </div>
+
+                <span class="navbar-brand mb-0 h1 text-wrap">
+                    Sistema de Reservas - Laboratório de Energia e Controle
+                </span>
+
+            </div>
 
             <div class="d-flex align-items-center gap-3">
 
