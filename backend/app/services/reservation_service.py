@@ -63,7 +63,8 @@ def create_reservation(
 
     try:
 
-        db.execute(text("BEGIN IMMEDIATE"))
+        if db.get_bind().dialect.name == "sqlite":
+	        db.execute(text("BEGIN IMMEDIATE"))
 
         user = user_repository.get_by_id(
             db,

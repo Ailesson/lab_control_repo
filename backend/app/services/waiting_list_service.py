@@ -93,7 +93,8 @@ def create_waiting(
 
     try:
 
-        db.execute(text("BEGIN IMMEDIATE"))
+        if db.get_bind().dialect.name == "sqlite":
+   	        db.execute(text("BEGIN IMMEDIATE"))
 
         user = user_repository.get_by_id(
             db,
@@ -346,8 +347,9 @@ def cancelar(
     db.rollback()
 
     try:
-
-        db.execute(text("BEGIN IMMEDIATE"))
+       
+        if db.get_bind().dialect.name == "sqlite":
+	        db.execute(text("BEGIN IMMEDIATE"))
 
         waiting = waiting_list_repository.get_by_id(
             db,
@@ -401,8 +403,8 @@ def verificar_fila(db: Session) -> int:
     componentes_aguardando = set()
 
     try:
-
-        db.execute(text("BEGIN IMMEDIATE"))
+        if db.get_bind().dialect.name == "sqlite":
+            db.execute(text("BEGIN IMMEDIATE"))
 
         fila = waiting_list_repository.get_waiting(db)
 
